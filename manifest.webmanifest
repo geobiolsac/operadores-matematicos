@@ -1,0 +1,16 @@
+{
+  "name": "Operadores Matemáticos",
+  "short_name": "Mate 3°",
+  "description": "Hojas de práctica de matemática: operaciones y temas de 3° de primaria (método Singapur).",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fbf6ea",
+  "theme_color": "#2a7de1",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
