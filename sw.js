@@ -1,4 +1,4 @@
-const C='operadores-matematicos-v2';
+const C='operadores-matematicos-v3';
 /* Red primero (así cada mejora llega al recargar); sin internet, usa la copia guardada. */
 const FUENTES=['baloo-2','bangers','boogaloo','bungee','caveat-brush','chewy','fredoka','gochi-hand','lilita-one','luckiest-guy','pacifico','permanent-marker','press-start-2p','rubik-bubbles','rubik-wet-paint','shrikhand','sniglet','titan-one'];
 const ARCHIVOS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','css/app.css','css/fuentes.css',

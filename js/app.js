@@ -772,24 +772,51 @@ function renderParents(body){
 
   body.appendChild(el('h3',null,'💾 Respaldo'));
   var bk=el('div','cfg');
-  var ex=el('button','btn pri','⬇️ Descargar respaldo (JSON)'); ex.onclick=exportJSON; bk.appendChild(ex);
-  var im=el('button','btn','⬆️ Restaurar respaldo'); im.onclick=function(){$('fileIn').click();}; bk.appendChild(im);
+  var sh=el('button','btn pri','📧 Enviar por correo'); sh.onclick=sendBackup; bk.appendChild(sh);
+  var ex=el('button','btn','💾 Guardar archivo'); ex.onclick=exportJSON; bk.appendChild(ex);
+  var im=el('button','btn','📂 Restaurar respaldo'); im.onclick=function(){$('fileIn').click();}; bk.appendChild(im);
   body.appendChild(bk);
-  body.appendChild(el('p','small','El progreso se guarda solo en este dispositivo y navegador. El respaldo guarda estrellas, compras, medallas, estadísticas e historial: úsalo para pasar a otra tablet o desde la versión de archivo a la versión web.'));
+  body.appendChild(el('p','small','El progreso se guarda solo en este dispositivo y navegador. El respaldo es un archivo JSON con estrellas, compras, medallas, estadísticas e historial: úsalo para pasar a otra tablet o desde la versión de archivo a la versión web. «Enviar por correo» abre el menú para compartir: elige Gmail y envíatelo. Para restaurar sirve el .json o el .json.txt que llega por correo.'));
   var rs=el('button','btn','🗑️ Borrar todo el progreso'); rs.style.marginTop='10px';
   rs.onclick=function(){ if(confirm('Se borrará TODO el progreso de este dispositivo. ¿Seguro?')&&confirm('Última confirmación: no se puede deshacer (descarga un respaldo antes).')){ DB=newDB(); save(); boot(); closeModal(); } };
   body.appendChild(rs);
 }
+/* Respaldo: el menú Compartir de Android abre Gmail con el archivo adjunto.
+   Chrome no deja compartir archivos .json, así que si lo rechaza va como .json.txt (adentro sigue siendo JSON). */
+function backupName(){var d=new Date(); return 'operadores-matematicos-respaldo-'+today()+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');}
+function downloadBackup(name,json){
+  var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([json],{type:'application/json'})); a.download=name+'.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href);},3000);
+}
+function shareBackup(name,json,title,text){
+  var tries=[[name+'.json','application/json'],[name+'.json.txt','text/plain']];
+  if(navigator.share&&navigator.canShare&&typeof File==='function'){
+    for(var i=0;i<tries.length;i++){
+      var data={files:[new File([json],tries[i][0],{type:tries[i][1]})],title:title,text:text}, ok=false;
+      try{ok=navigator.canShare(data);}catch(e){}
+      if(ok) return navigator.share(data).then(function(){return 'shared';},function(e){
+        if(e&&e.name==='AbortError') return 'cancel';
+        downloadBackup(name,json); return 'saved';
+      });
+    }
+  }
+  downloadBackup(name,json); return Promise.resolve('saved');
+}
+function sendBackup(){
+  var name=backupName(), d=today().split('-').reverse().join('/');
+  shareBackup(name,JSON.stringify(DB,null,1),'Respaldo Operadores Matemáticos '+d,
+    'Respaldo de Operadores Matemáticos del '+d+'. Para restaurarlo: Padres → 💾 Respaldo → 📂 Restaurar respaldo.').then(function(r){
+    toast(r==='shared'?'Elige Gmail y envíatelo ✔':r==='cancel'?'No se envió':'Se guardó en Descargas');
+  });
+}
 function exportJSON(){
-  var blob=new Blob([JSON.stringify(DB,null,1)],{type:'application/json'});
-  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='operadores-matematicos-respaldo-'+today()+'.json';
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
-  toast('Respaldo descargado');
+  downloadBackup(backupName(),JSON.stringify(DB,null,1));
+  toast('Respaldo guardado en Descargas');
 }
 function importJSON(file){
   var rd=new FileReader();
   rd.onload=function(){
-    var o; try{o=JSON.parse(rd.result);}catch(e){alert('El archivo no es un respaldo válido.'); return;}
+    var o; try{o=JSON.parse(String(rd.result||'').replace(/^\uFEFF/,'').trim());}catch(e){alert('El archivo no es un respaldo válido.'); return;}
     if(!o||o.v!==1||typeof o.stars!=='number'||!o.ops||!o.c){alert('Este archivo no parece un respaldo de Operadores Matemáticos.'); return;}
     if(!confirm('Se reemplazará el progreso actual por el del respaldo ('+(o.hist?o.hist.length:0)+' hojas, '+o.stars+' ⭐). ¿Continuar?')) return;
     DB=merge(newDB(),o); if(o.cur) DB.cur=o.cur; save(); boot(); closeModal(); toast('Respaldo restaurado ✔');
@@ -822,7 +849,7 @@ function updateKp(){
 function placeKp(){var vv=window.visualViewport; if(vv) $('kp').style.bottom=Math.max(0,window.innerHeight-vv.height-vv.offsetTop)+'px';}
 
 /* ===================== arranque ===================== */
-var fileIn=document.createElement('input'); fileIn.type='file'; fileIn.accept='.json,application/json'; fileIn.id='fileIn'; fileIn.hidden=true;
+var fileIn=document.createElement('input'); fileIn.type='file'; fileIn.accept='.json,.txt,application/json,text/plain'; fileIn.id='fileIn'; fileIn.hidden=true;
 fileIn.onchange=function(){ if(fileIn.files[0]) importJSON(fileIn.files[0]); fileIn.value=''; };
 document.body.appendChild(fileIn);
 
