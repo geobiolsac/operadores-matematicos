@@ -782,31 +782,27 @@ function renderParents(body){
   body.appendChild(rs);
 }
 /* Respaldo: el menú Compartir de Android abre Gmail con el archivo adjunto.
-   Chrome no deja compartir archivos .json, así que si lo rechaza va como .json.txt (adentro sigue siendo JSON). */
+   Chrome solo deja compartir algunos tipos (.txt sí, .json no) y lo rechaza recién al compartir,
+   así que el archivo va como .json.txt (adentro es el mismo JSON). */
 function backupName(){var d=new Date(); return 'operadores-matematicos-respaldo-'+today()+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');}
 function downloadBackup(name,json){
   var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([json],{type:'application/json'})); a.download=name+'.json';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href);},3000);
 }
 function shareBackup(name,json,title,text){
-  var tries=[[name+'.json','application/json'],[name+'.json.txt','text/plain']];
-  if(navigator.share&&navigator.canShare&&typeof File==='function'){
-    for(var i=0;i<tries.length;i++){
-      var data={files:[new File([json],tries[i][0],{type:tries[i][1]})],title:title,text:text}, ok=false;
-      try{ok=navigator.canShare(data);}catch(e){}
-      if(ok) return navigator.share(data).then(function(){return 'shared';},function(e){
-        if(e&&e.name==='AbortError') return 'cancel';
-        downloadBackup(name,json); return 'saved';
-      });
-    }
-  }
-  downloadBackup(name,json); return Promise.resolve('saved');
+  if(!navigator.share||typeof File!=='function'){downloadBackup(name,json); return Promise.resolve('saved');}
+  var data={files:[new File([json],name+'.json.txt',{type:'text/plain'})],title:title,text:text};
+  if(navigator.canShare){var ok=false; try{ok=navigator.canShare(data);}catch(e){} if(!ok){downloadBackup(name,json); return Promise.resolve('saved');}}
+  return navigator.share(data).then(function(){return 'shared';},function(e){
+    return (e&&e.name==='AbortError')?'cancel':'error: '+((e&&(e.name+' '+(e.message||'')).trim())||'desconocido');
+  });
 }
 function sendBackup(){
   var name=backupName(), d=today().split('-').reverse().join('/');
   shareBackup(name,JSON.stringify(DB,null,1),'Respaldo Operadores Matemáticos '+d,
     'Respaldo de Operadores Matemáticos del '+d+'. Para restaurarlo: Padres → 💾 Respaldo → 📂 Restaurar respaldo.').then(function(r){
-    toast(r==='shared'?'Elige Gmail y envíatelo ✔':r==='cancel'?'No se envió':'Se guardó en Descargas');
+    if(r.indexOf('error')===0) alert('No se pudo compartir ('+r.slice(7)+'). Usa «Guardar archivo» y mándame una foto de este mensaje.');
+    else toast(r==='shared'?'Elige Gmail y envíatelo ✔':r==='cancel'?'No se envió':'Este navegador no deja compartir archivos: se guardó en Descargas');
   });
 }
 function exportJSON(){
