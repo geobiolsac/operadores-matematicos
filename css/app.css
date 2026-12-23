@@ -151,3 +151,96 @@ th{font-size:.8rem;opacity:.7}
 }
 .chs.wrap{flex-wrap:wrap;flex:1 1 100%}
 .bvis svg{width:min(100%,520px)}
+
+/* fila de solución y paso a paso */
+.solb{border:2px solid var(--acc);background:#eaf3ff;color:#174a8c;border-radius:10px;padding:2px 8px;font-size:.8em;font-weight:700;white-space:nowrap}
+.sol .solt{font-weight:800;font-size:1.3rem;text-align:center;margin:6px 0}
+.sol hr{border:0;border-top:2px dashed var(--line);margin:14px 0}
+.sol table.col{width:auto;margin:0 auto 10px;font-size:1.7rem;font-weight:700;font-variant-numeric:tabular-nums;background:#fff;color:#1a1a1a;border-radius:8px}
+.sol table.col td{border:0;padding:0 .22em;text-align:center;min-width:1.25em;line-height:1.35;position:relative}
+.sol .lle td{font-size:1rem;color:#d1322f;line-height:1.2}
+.sol .ray td{border-bottom:3px solid #222!important}
+.sol tr.res{border:0;background:none}
+.sol .res td{color:#168a41}
+.sol .tach{text-decoration:line-through;text-decoration-color:#d1322f;opacity:.6}
+.sol .gris{color:#aaa}
+.sol .cm{position:absolute;right:-.12em;bottom:0;font-style:normal}
+.sol .pasos{padding-left:1.4em;line-height:1.6}
+.solr{font-weight:800;color:var(--ok);font-size:1.15rem}
+.divl{display:flex;justify-content:center;align-items:flex-start}
+.sol .divl table.col{margin:0 0 10px}
+.casa{background:#fff;color:#1a1a1a;border-left:3px solid #222;font-size:1.7rem;font-weight:700;line-height:1.35}
+.casa .dvs{border-bottom:3px solid #222;padding:0 .5em}
+.casa .coc{padding:0 .5em;color:#168a41}
+/* en las hojas de tres columnas la lupa ocupa el lugar de la ✘ */
+.it:not(.cardit) .solb{border:0;background:none;padding:0 2px;min-width:0}
+.it:not(.cardit) .mk:has(~.solb:not([hidden])){display:none}
+.it:not(.cardit) .q{gap:.22em}
+@media print{.it:not(.cardit) .mk:has(~.solb:not([hidden])){display:inline}}
+/* taller */
+.wdg{flex:1 1 100%;border:2px solid transparent;border-radius:10px;padding:4px}
+.wdg.wok{border-color:var(--ok);background:#f1fbf4}
+.wdg.wbad{border-color:var(--bad);background:#fff5f4}
+.wdg button{color:#1a1a1a;font-weight:700}
+.wdg button:disabled{cursor:default}
+.mbt{font-size:.85rem;color:#555;margin:4px 0}
+.mods,.fichas{display:flex;flex-wrap:wrap;gap:6px}
+.mod{display:flex;flex-direction:column;align-items:center;border:2px solid #bbb;border-radius:10px;background:#fff;padding:4px 6px;font-size:.72rem;flex:1 1 86px}
+.mod.on{border-color:var(--acc);background:#eaf3ff}
+.ficha{border:2px solid #333;border-radius:10px;background:#fff4c2;padding:6px 14px;font-size:1.05rem;min-width:48px;min-height:44px}
+.ficha.sel{outline:3px solid var(--acc)}
+.ficha.usada{opacity:.3}
+.drag{touch-action:none;user-select:none;-webkit-user-select:none}
+.ghost{position:fixed!important;z-index:90;pointer-events:none;transform:translate(-50%,-50%) scale(1.1);box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.dib{margin-top:8px}
+.barra{display:flex;margin-bottom:6px}
+.slot{border:2px solid #333;min-height:44px;padding:2px 4px;font-size:.78rem;line-height:1.15}
+.slot:not(.lleno){font-weight:600!important;color:#555!important;border-style:dashed}
+.slot.lleno{font-size:1.05rem}
+.w40{flex:0 0 40%}.w45{flex:0 0 45%}.w55{flex:0 0 55%}.w100{flex:0 0 100%}
+.c1{background:#ffd27f}.c2{background:#9fd3ff}.c3{background:#b5e7a0}.dif{background:#fff}
+.rep{flex:1;background:#b5e7a0;border:2px solid #333;border-left:0;text-align:center;line-height:40px}
+.llave{height:9px;border:2px solid #c0392b;border-top:0;margin-bottom:4px}
+.cen{text-align:center;margin-bottom:4px}
+.tot{background:#fff;border-radius:8px;min-width:120px}
+.bandeja{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;justify-content:center}
+.pz{border:2px solid #ccc;border-radius:10px;background:#fff;padding:5px;min-width:46px;min-height:46px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.pz .pn{font-size:.72rem}
+.pz svg,.lee svg{display:block}
+.tablero{display:flex;gap:4px;border:2px dashed #888;border-radius:10px;min-height:96px;padding:5px;margin:6px 0;background:#fafafa}
+.tablero.mon{flex-wrap:wrap;align-items:center;align-content:flex-start}
+.vac{color:#777;font-weight:600;font-size:.85rem;margin:auto}
+.colu{flex:1 1 0;min-width:0;border-right:1px solid #ddd;text-align:center}
+.colu:last-child{border:0}
+.pzs{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;align-content:flex-start}
+.pz.en{border:0;background:none;padding:2px;min-width:0;min-height:0}
+.colu .pz.en svg{max-width:100%;height:auto;max-height:50px;width:auto}
+.colu .pz.en{min-width:18px;min-height:18px}
+.matb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.matb .btn{padding:6px 12px}
+.lee{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:center}
+.lee .gru{display:flex;flex-wrap:wrap;gap:3px;max-width:215px}
+.lee .gru svg{max-width:46px;height:auto}
+/* contrarreloj */
+.topics button.cr{border-color:#e08a00}
+.crtop{display:flex;justify-content:space-between;font-weight:800;font-size:1.2rem;margin-bottom:6px}
+.crq{text-align:center;font-size:2.8rem;font-weight:800;margin:12px 0;font-variant-numeric:tabular-nums}
+.crq.mal{color:var(--bad)}
+.crkp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:330px;margin:0 auto}
+.crkp button{height:58px;font-size:1.6rem;font-weight:800;border:2px solid var(--line);border-radius:12px;background:var(--card);touch-action:manipulation}
+.crrec{font-weight:800;margin:10px 0}
+.crgo{display:block;width:100%;margin-top:10px;font-size:1.15rem}
+/* informe */
+.grafsem svg{width:100%;height:auto;display:block}
+.tip{min-height:2.4em;font-weight:600}
+.scx{overflow-x:auto}
+.sem td,.sem th{white-space:nowrap;font-variant-numeric:tabular-nums}
+.cfg input.pin{width:150px;border:2px solid var(--line);border-radius:8px;padding:8px;background:var(--card)}
+#report{display:none}
+@media print{
+  .bandeja,.matb{display:none!important}
+  .reportprint .wrap{display:none!important}
+  .reportprint #report{display:block;color:#111;--line:#bbb;--soft:#ccc;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #report h1{font-size:1.4rem;margin:0}#report h2{font-size:1.05rem;margin:14px 0 4px}
+  #report table{font-size:.78rem}#report tr,#report .grafsem{break-inside:avoid}#report .kpis{grid-template-columns:repeat(5,1fr)}
+}

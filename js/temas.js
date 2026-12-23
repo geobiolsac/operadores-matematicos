@@ -43,7 +43,7 @@ T.opItem=function(op,dA,dB,opts){
     }
   }
   var f=U.num(r,{dec:op==='/'&&!!(opts&&opts.dec),neg:op==='-'&&!!(opts&&opts.neg)});
-  return U.item(op,[a+' '+OPS[op]+' '+b+' ='],[f]);
+  return U.item(op,[a+' '+OPS[op]+' '+b+' ='],[f],{ex:[{op:op,a:a,b:b,dec:f.dec?(opts&&opts.dec)||0:0}]});
 };
 
 /* registro */
@@ -65,6 +65,12 @@ function porTipo(o,fns){
 }
 function multiOpt(k,l,ch,def){return {k:k,type:'multi',l:l,ch:ch,def:def||ch.map(function(c){return c[0];})};}
 
+/* operación con dinero (céntimos) para la explicación; sin céntimos se explica en soles enteros */
+T.din=function(op,a,b){
+  if(a%100===0&&(op==='x'||op==='/'||b%100===0)) return {op:op,a:a/100,b:(op==='x'||op==='/')?b:b/100};
+  return {op:op,a:a,b:b,sc:2};
+};
+
 /* ===================== 3° A ===================== */
 
 /* Cap. 3 — Tablas */
@@ -79,10 +85,10 @@ add({id:'tablas',g:'3A',cap:'Cap. 3',e:'✖️',n:'Tablas',s:'tab',title:'Tablas
   label:function(o){return 'Tablas '+o.tablas.join(', ');},
   gen:function(o){
     var items=U.genN(45,function(){
-      var a=U.pick(o.tablas), b=U.rnd(1,o.hasta), p=a*b, tipo=o.tipo==='mix'?U.pick(['mul','mul','div','esc']):o.tipo;
-      if(tipo==='div') return U.item('tab',[p+' ÷ '+a+' ='],[U.num(b)]);
-      if(tipo==='esc') return U.rnd(0,1)?U.item('tab',[a+' × ',F(0),' = '+p],[U.num(b)]):U.item('tab',[F(0),' × '+a+' = '+p],[U.num(b)]);
-      return U.rnd(0,1)?U.item('tab',[a+' × '+b+' ='],[U.num(p)]):U.item('tab',[b+' × '+a+' ='],[U.num(p)]);
+      var a=U.pick(o.tablas), b=U.rnd(1,o.hasta), p=a*b, ex={ex:[{txt:window.SOL?window.SOL.tabla(a,b):''}]}, tipo=o.tipo==='mix'?U.pick(['mul','mul','div','esc']):o.tipo;
+      if(tipo==='div'){ex.ex.unshift({txt:'Busco qué número por '+a+' da '+p+'.'}); return U.item('tab',[p+' ÷ '+a+' ='],[U.num(b)],ex);}
+      if(tipo==='esc') return U.rnd(0,1)?U.item('tab',[a+' × ',F(0),' = '+p],[U.num(b)],ex):U.item('tab',[F(0),' × '+a+' = '+p],[U.num(b)],ex);
+      return U.rnd(0,1)?U.item('tab',[a+' × '+b+' ='],[U.num(p)],ex):U.item('tab',[b+' × '+a+' ='],[U.num(p)],ex);
     });
     return bloques(items,45);
   }});
@@ -106,7 +112,7 @@ add({id:'resto',g:'3A',cap:'Cap. 4',e:'➗',n:'División con resto',s:'resto',ti
         if(o.exactas?(r>0||Math.random()<0.15):r>0) break;
       }
       var q=Math.floor(a/b);
-      return U.item('resto',[a+' ÷ '+b+' = ',F(0),' resto ',F(1)],[U.num(q),U.num(r)],{sol:q+' resto '+r});
+      return U.item('resto',[a+' ÷ '+b+' = ',F(0),' resto ',F(1)],[U.num(q),U.num(r)],{sol:q+' resto '+r,ex:[{op:'/',a:a,b:b}]});
     });
     return bloques(items,45);
   }});
@@ -123,14 +129,16 @@ add({id:'escondido',g:'3A',cap:'Cap. 2 y 4',e:'❓',n:'Número escondido',s:'esc
   gen:function(o){
     var items=U.genN(45,function(i){
       var op=o.ops[i%o.ops.length], d=o.dig, izq=U.rnd(0,1), a, b, c;
+      function E(p1,r,txt,op,x,y){return U.item('esc',p1,[U.num(r)],{ex:[{txt:txt,op:op,a:x,b:y}]});}
+      var T1='Hago la operación contraria: ';
       if(op==='+'){a=U.rnd(U.lo(d),U.hi(d)); b=U.rnd(U.lo(d-1||1),U.hi(d)); c=a+b;
-        return izq?U.item('esc',[F(0),' + '+b+' = '+c],[U.num(a)]):U.item('esc',[a+' + ',F(0),' = '+c],[U.num(b)]);}
+        return izq?E([F(0),' + '+b+' = '+c],a,T1+'al total le quito la parte que conozco.','-',c,b):E([a+' + ',F(0),' = '+c],b,T1+'al total le quito la parte que conozco.','-',c,a);}
       if(op==='-'){a=U.rnd(U.lo(d),U.hi(d)); b=U.rnd(1,a-1); c=a-b;
-        return izq?U.item('esc',[F(0),' − '+b+' = '+c],[U.num(a)]):U.item('esc',[a+' − ',F(0),' = '+c],[U.num(b)]);}
+        return izq?E([F(0),' − '+b+' = '+c],a,T1+'junto lo que quité con lo que quedó.','+',c,b):E([a+' − ',F(0),' = '+c],b,'Lo que quité es lo que había menos lo que quedó.','-',a,c);}
       if(op==='x'){a=d>=3?U.rnd(11,99):U.rnd(2,10); b=U.rnd(2,9); c=a*b;
-        return izq?U.item('esc',[F(0),' × '+b+' = '+c],[U.num(a)]):U.item('esc',[a+' × ',F(0),' = '+c],[U.num(b)]);}
+        return izq?E([F(0),' × '+b+' = '+c],a,T1+'divido el resultado entre el número que conozco.','/',c,b):E([a+' × ',F(0),' = '+c],b,T1+'divido el resultado entre el número que conozco.','/',c,a);}
       b=U.rnd(2,9); var q=d>=3?U.rnd(11,99):U.rnd(2,10); a=b*q;
-      return izq?U.item('esc',[F(0),' ÷ '+b+' = '+q],[U.num(a)]):U.item('esc',[a+' ÷ ',F(0),' = '+q],[U.num(b)]);
+      return izq?E([F(0),' ÷ '+b+' = '+q],a,T1+'multiplico el cociente por el divisor.','x',q,b):E([a+' ÷ ',F(0),' = '+q],b,'El divisor es el dividendo entre el cociente.','/',a,q);
     });
     return bloques(items,45);
   }});
@@ -209,10 +217,10 @@ add({id:'dinero',g:'3A',cap:'Cap. 5',e:'💰',n:'Dinero',s:'din',title:'Dinero: 
     function M(c){return U.num(c/100,{dec:o.cent,rs:U.money(c)});}
     var cosas=['un cuaderno','una mochila','un libro','una pelota','un juguete','un helado','una caja de colores','un cuento'];
     var gen=porTipo(o,{
-      sumar:function(){var a=precio(),b=precio(); return U.item('din',['S/ '+U.money(a)+' + S/ '+U.money(b)+' = S/'],[M(a+b)]);},
+      sumar:function(){var a=precio(),b=precio(); return U.item('din',['S/ '+U.money(a)+' + S/ '+U.money(b)+' = S/'],[M(a+b)],{ex:[T.din('+',a,b)]});},
       vuelto:function(){
         var p=precio(45), pago=U.pick([1000,2000,5000,10000].filter(function(v){return v>p;}));
-        return U.item('din',['Pagas con S/ '+U.money(pago)+' '+U.pick(cosas)+' de S/ '+U.money(p)+'. Vuelto: S/'],[M(pago-p)],{card:true,cw:260});
+        return U.item('din',['Pagas con S/ '+U.money(pago)+' '+U.pick(cosas)+' de S/ '+U.money(p)+'. Vuelto: S/'],[M(pago-p)],{card:true,cw:260,ex:[T.din('-',pago,p)]});
       },
       contar:function(){
         var n=U.rnd(3,7), lista=[], pool=o.cent?MONEDAS:MONEDAS.slice(3);
@@ -226,7 +234,7 @@ add({id:'dinero',g:'3A',cap:'Cap. 5',e:'💰',n:'Dinero',s:'din',title:'Dinero: 
         var c=U.rnd(105,995);c-=c%5;
         return Math.random()<0.5?U.item('din',['S/ '+U.money(c)+' = ',F(0),' céntimos'],[U.num(c)]):U.item('din',[c+' céntimos = S/'],[M(c)]);
       },
-      multiplicar:function(){var p=precio(15), k=U.rnd(2,6); return U.item('din',[k+' × S/ '+U.money(p)+' = S/'],[M(p*k)]);}
+      multiplicar:function(){var p=precio(15), k=U.rnd(2,6); return U.item('din',[k+' × S/ '+U.money(p)+' = S/'],[M(p*k)],{ex:[T.din('x',p,k)]});}
     });
     return bloques(U.genN(45,gen),45);
   }});
@@ -260,6 +268,7 @@ add({id:'medidas',g:'3A',cap:'Cap. 6',e:'📏',n:'Medidas',s:'med',title:'Longit
 /* Cap. 2 a 5 — Problemas con modelo de barras */
 var NOMBRES=['Ana','Luis','Rosa','Diego','Sofía','Mateo','Valeria','Thiago','Camila','Joaquín','Lucía','Bruno'];
 var OBJ=[['figuritas','f'],['canicas','f'],['chapitas','f'],['manzanas','f'],['libros','m'],['lápices','m'],['stickers','m'],['cuentos','m']];
+function nm2(){var a=U.pick(NOMBRES),b; do{b=U.pick(NOMBRES);}while(b===a); return [a,b];}
 var CONT=[['caja','cajas'],['bolsa','bolsas'],['paquete','paquetes'],['fila','filas']];
 add({id:'problemas',g:'3A',cap:'Cap. 2–5',e:'📊',n:'Problemas con barras',s:'prob',title:'Problemas: modelo de barras',count:15,
   bar:'Lee, mira el modelo de barras y responde:',
@@ -267,50 +276,106 @@ add({id:'problemas',g:'3A',cap:'Cap. 2–5',e:'📊',n:'Problemas con barras',s:
   hint:'Dibuja (o mira) las barras: las partes juntas forman el todo. El ? es lo que buscas.',
   opts:[
     {k:'nivel',type:'sel',l:'Números',ch:[[100,'Hasta 100'],[1000,'Hasta 1 000'],[10000,'Hasta 10 000']],def:1000},
-    multiOpt('tipos','Problemas',[['suma','Juntar'],['resta','Quitar'],['comp','Comparar'],['mas','Más / menos que'],['mult','Grupos iguales'],['div','Repartir'],['veces','Veces'],['dos','Dos pasos']]),
+    multiOpt('tipos','Problemas',[['suma','Juntar'],['resta','Quitar'],['comp','Comparar'],['mas','Más / menos que'],['mult','Grupos iguales'],['div','Repartir'],['veces','Veces'],['dos','Dos pasos'],['din','Dinero'],['med','Medidas'],['tie','Tiempo']]),
     {k:'barras',type:'check',l:'Mostrar el modelo de barras',def:true}
   ],
   label:function(o){return 'Problemas hasta '+N(o.nivel);},
   gen:function(o){
     var L=o.nivel, lo=L/10, hv=Math.floor(L*0.48);
     var kLo=L===100?2:(L===1000?11:101), kHi=L===100?10:(L===1000?99:999);
-    function nm2(){var a=U.pick(NOMBRES),b; do{b=U.pick(NOMBRES);}while(b===a); return [a,b];}
-    function prob(texto,r,unid,spec){
-      var vis=o.barras&&spec?D.modelo(spec):null;
-      return U.item('prob',[texto+' ',F(0),' '+unid],[U.num(r)],{vis:vis,card:true,cw:310});
+    function prob(texto,r,unid,spec,ex){
+      return prob2(texto,[' ',F(0),' '+unid],[U.num(r)],spec,ex);
     }
+    function prob2(texto,p,f,spec,ex,sol){
+      return U.item('prob',[texto].concat(p),f,{vis:o.barras&&spec?D.modelo(spec):null,card:true,cw:310,ex:ex,sol:sol||''});
+    }
+    function plata(texto,r,spec,ex){return prob2(texto,[' S/ ',F(0)],[U.num(r/100,{dec:true,rs:U.money(r)})],spec,ex);}
     var gen=porTipo(o,{
       suma:function(){var n=nm2(),ob=U.pick(OBJ),x=U.rnd(lo,hv),y=U.rnd(lo,hv),c=ob[1]==='f'?'Cuántas':'Cuántos';
         return prob(n[0]+' tiene '+N(x)+' '+ob[0]+' y '+n[1]+' tiene '+N(y)+'. ¿'+c+' '+ob[0]+' tienen entre los dos?',x+y,ob[0],
-          {max:x+y,rows:[{n:'',segs:[{v:x,l:N(x)},{v:y,l:N(y)}]}],llaves:[{r:0,a:0,b:x+y,l:'?',pos:'b'}]});},
+          {max:x+y,rows:[{n:'',segs:[{v:x,l:N(x)},{v:y,l:N(y)}]}],llaves:[{r:0,a:0,b:x+y,l:'?',pos:'b'}]},[{op:'+',a:x,b:y}]);},
       resta:function(){var n=nm2(),ob=U.pick(OBJ),t=U.rnd(lo*2,L-lo),x=U.rnd(lo/2,t-lo/2)|0,c=ob[1]==='f'?'Cuántas':'Cuántos';
         return prob(n[0]+' tenía '+N(t)+' '+ob[0]+' y regaló '+N(x)+'. ¿'+c+' le quedan?',t-x,ob[0],
-          {max:t,rows:[{n:'',segs:[{v:x,l:N(x)},{v:t-x,l:'?'}]}],llaves:[{r:0,a:0,b:t,l:N(t),pos:'b'}]});},
+          {max:t,rows:[{n:'',segs:[{v:x,l:N(x)},{v:t-x,l:'?'}]}],llaves:[{r:0,a:0,b:t,l:N(t),pos:'b'}]},[{op:'-',a:t,b:x}]);},
       comp:function(){var n=nm2(),ob=U.pick(OBJ),x=U.rnd(lo*2,L-lo),y=U.rnd(lo,x-lo/2)|0,c=ob[1]==='f'?'Cuántas':'Cuántos';
         return prob(n[0]+' tiene '+N(x)+' '+ob[0]+' y '+n[1]+' tiene '+N(y)+'. ¿'+c+' '+ob[0]+' más tiene '+n[0]+'?',x-y,ob[0],
-          {max:x,rows:[{n:n[0],segs:[{v:x,l:N(x)}]},{n:n[1],segs:[{v:y,l:N(y)},{v:x-y,l:'?',d:true}]}]});},
+          {max:x,rows:[{n:n[0],segs:[{v:x,l:N(x)}]},{n:n[1],segs:[{v:y,l:N(y)},{v:x-y,l:'?',d:true}]}]},[{op:'-',a:x,b:y}]);},
       mas:function(){var n=nm2(),ob=U.pick(OBJ),y=U.rnd(lo,hv),d=U.rnd(lo/2,hv/2)|0,c=ob[1]==='f'?'Cuántas':'Cuántos';
         if(Math.random()<0.5)
           return prob(n[1]+' tiene '+N(y)+' '+ob[0]+'. '+n[0]+' tiene '+N(d)+' más que '+n[1]+'. ¿'+c+' tiene '+n[0]+'?',y+d,ob[0],
-            {max:y+d,rows:[{n:n[1],segs:[{v:y,l:N(y)}]},{n:n[0],segs:[{v:y,l:N(y)},{v:d,l:N(d)}]}],llaves:[{r:1,a:0,b:y+d,l:'?',pos:'b'}]});
+            {max:y+d,rows:[{n:n[1],segs:[{v:y,l:N(y)}]},{n:n[0],segs:[{v:y,l:N(y)},{v:d,l:N(d)}]}],llaves:[{r:1,a:0,b:y+d,l:'?',pos:'b'}]},[{op:'+',a:y,b:d}]);
         var x=y+d;
         return prob(n[0]+' tiene '+N(x)+' '+ob[0]+'. '+n[1]+' tiene '+N(d)+' menos que '+n[0]+'. ¿'+c+' tiene '+n[1]+'?',y,ob[0],
-          {max:x,rows:[{n:n[0],segs:[{v:x,l:N(x)}]},{n:n[1],segs:[{v:y,l:'?'},{v:d,l:N(d),d:true}]}]});},
+          {max:x,rows:[{n:n[0],segs:[{v:x,l:N(x)}]},{n:n[1],segs:[{v:y,l:'?'},{v:d,l:N(d),d:true}]}]},[{op:'-',a:x,b:d}]);},
       mult:function(){var ob=U.pick(OBJ),ct=U.pick(CONT),k=U.rnd(kLo,kHi),m=U.rnd(2,9),c=ob[1]==='f'?'Cuántas':'Cuántos',segs=[];
         for(var i=0;i<m;i++) segs.push({v:k,l:i===0||m<=5?N(k):''});
         return prob('Cada '+ct[0]+' tiene '+N(k)+' '+ob[0]+'. ¿'+c+' '+ob[0]+' hay en '+m+' '+ct[1]+'?',k*m,ob[0],
-          {max:k*m,rows:[{n:'',segs:segs}],llaves:[{r:0,a:0,b:k*m,l:'?',pos:'b'}]});},
+          {max:k*m,rows:[{n:'',segs:segs}],llaves:[{r:0,a:0,b:k*m,l:'?',pos:'b'}]},[{op:'x',a:k,b:m}]);},
       div:function(){var ob=U.pick(OBJ),q=U.rnd(kLo,kHi),m=U.rnd(2,9),t=q*m,c=ob[1]==='f'?'Cuántas':'Cuántos',segs=[];
         for(var i=0;i<m;i++) segs.push({v:q,l:i===0?'?':''});
         return prob('Se reparten '+N(t)+' '+ob[0]+' en partes iguales entre '+m+' niños. ¿'+c+' recibe cada uno?',q,ob[0],
-          {max:t,rows:[{n:'',segs:segs}],llaves:[{r:0,a:0,b:t,l:N(t),pos:'t'}]});},
+          {max:t,rows:[{n:'',segs:segs}],llaves:[{r:0,a:0,b:t,l:N(t),pos:'t'}]},[{op:'/',a:t,b:m}]);},
       veces:function(){var n=nm2(),ob=U.pick(OBJ),y=U.rnd(kLo,Math.min(kHi,Math.floor(L/5))),m=U.rnd(2,5),c=ob[1]==='f'?'Cuántas':'Cuántos',segs=[];
         for(var i=0;i<m;i++) segs.push({v:y,l:i===0?N(y):''});
         return prob(n[1]+' tiene '+N(y)+' '+ob[0]+'. '+n[0]+' tiene '+m+' veces esa cantidad. ¿'+c+' tiene '+n[0]+'?',y*m,ob[0],
-          {max:y*m,rows:[{n:n[1],segs:[{v:y,l:N(y)}]},{n:n[0],segs:segs}],llaves:[{r:1,a:0,b:y*m,l:'?',pos:'b'}]});},
-      dos:function(){var n=nm2(),ob=U.pick(OBJ),x=U.rnd(lo,Math.floor(L*0.3)),d=U.rnd(lo/2,Math.floor(L*0.2))|0,c=ob[1]==='f'?'Cuántas':'Cuántos';
-        return prob(n[0]+' tiene '+N(x)+' '+ob[0]+'. '+n[1]+' tiene '+N(d)+' más que '+n[0]+'. ¿'+c+' '+ob[0]+' tienen entre los dos?',2*x+d,ob[0],
-          {max:x+d,rows:[{n:n[0],segs:[{v:x,l:N(x)}]},{n:n[1],segs:[{v:x,l:N(x)},{v:d,l:N(d)}]}],der:[{r:0,l:'Total: ?'}]});}
+          {max:y*m,rows:[{n:n[1],segs:[{v:y,l:N(y)}]},{n:n[0],segs:segs}],llaves:[{r:1,a:0,b:y*m,l:'?',pos:'b'}]},[{op:'x',a:y,b:m}]);},
+      dos:function(){
+        var n=nm2(),ob=U.pick(OBJ),c=ob[1]==='f'?'Cuántas':'Cuántos',v=U.rnd(0,3),i,x,d,k,m,e,segs=[];
+        if(v===0){x=U.rnd(lo,Math.floor(L*0.3)); d=U.rnd(lo/2,Math.floor(L*0.2))|0;
+          return prob(n[0]+' tiene '+N(x)+' '+ob[0]+'. '+n[1]+' tiene '+N(d)+' más que '+n[0]+'. ¿'+c+' '+ob[0]+' tienen entre los dos?',2*x+d,ob[0],
+            {max:x+d,rows:[{n:n[0],segs:[{v:x,l:N(x)}]},{n:n[1],segs:[{v:x,l:N(x)},{v:d,l:N(d)}]}],der:[{r:0,l:'Total: ?'}]},
+            [{txt:'<b>Paso 1:</b> lo que tiene '+n[1]+'.',op:'+',a:x,b:d},{txt:'<b>Paso 2:</b> junto a los dos.',op:'+',a:x+d,b:x}]);}
+        if(v===1){k=U.rnd(kLo,kHi); m=U.rnd(2,8); e=U.rnd(Math.max(1,Math.floor(k/5)),k); var ct=U.pick(CONT);
+          for(i=0;i<m;i++) segs.push({v:k,l:i===0||m<=4?N(k):''}); segs.push({v:e,l:N(e),c:'#f7b6c8'});
+          return prob('Hay '+m+' '+ct[1]+' con '+N(k)+' '+ob[0]+(ct[0]==='paquete'?' cada uno y ':' cada una y ')+N(e)+' '+ob[0]+' '+(ob[1]==='f'?'sueltas':'sueltos')+'. ¿'+c+' '+ob[0]+' hay en total?',k*m+e,ob[0],
+            {max:k*m+e,rows:[{n:'',segs:segs}],llaves:[{r:0,a:0,b:k*m+e,l:'?',pos:'b'}]},
+            [{txt:'<b>Paso 1:</b> lo que hay en '+m+' '+ct[1]+'.',op:'x',a:k,b:m},{txt:'<b>Paso 2:</b> agrego lo que está suelto.',op:'+',a:k*m,b:e}]);}
+        if(v===2){var a=U.rnd(lo,Math.floor(L*0.4)),b=U.rnd(lo,Math.floor(L*0.3)),q=U.rnd(lo,Math.floor(L*0.25)); x=a+b+q;
+          return prob(n[0]+' tenía '+N(x)+' '+ob[0]+'. Regaló '+N(a)+' a '+n[1]+' y '+N(b)+' a su hermano. ¿'+c+' le quedan?',q,ob[0],
+            {max:x,rows:[{n:'',segs:[{v:a,l:N(a)},{v:b,l:N(b)},{v:q,l:'?'}]}],llaves:[{r:0,a:0,b:x,l:N(x),pos:'b'}]},
+            [{txt:'<b>Paso 1:</b> todo lo que regaló.',op:'+',a:a,b:b},{txt:'<b>Paso 2:</b> se lo quito al total.',op:'-',a:x,b:a+b}]);}
+        m=U.rnd(2,6); k=U.rnd(kLo,Math.min(kHi,Math.floor(L/m))); if(k<2) k=2; var t=k*m; x=U.rnd(1,t-1);
+        for(i=0;i<m;i++) segs.push({v:k,l:i===0?'?':''});
+        return prob(n[0]+' junta '+N(x)+' '+ob[0]+' con '+N(t-x)+' de '+n[1]+' y '+(ob[1]==='f'?'las':'los')+' reparten en partes iguales en '+m+' bolsas. ¿'+c+' van en cada bolsa?',k,ob[0],
+          {max:t,rows:[{n:'Junta',segs:[{v:x,l:N(x)},{v:t-x,l:N(t-x)}]},{n:'Reparte',segs:segs}]},
+          [{txt:'<b>Paso 1:</b> junto todo.',op:'+',a:x,b:t-x},{txt:'<b>Paso 2:</b> reparto.',op:'/',a:t,b:m}]);},
+      din:function(){
+        var n=U.pick(NOMBRES),v=U.rnd(0,3),S=function(c){return 'S/ '+U.money(c);},p=function(a,b){return U.rnd(a*2,b*2)*50;},a,b,t,k,i,segs=[];
+        if(v===0){a=p(3,20); b=p(2,15); t=[2000,5000,10000].filter(function(z){return z>a+b+50;})[0];
+          return plata(n+' compra un cuento de '+S(a)+' y un lapicero de '+S(b)+'. Paga con '+S(t)+'. ¿Cuánto recibe de vuelto?',t-a-b,
+            {max:t,rows:[{n:'',segs:[{v:a,l:U.money(a)},{v:b,l:U.money(b)},{v:t-a-b,l:'?'}]}],llaves:[{r:0,a:0,b:t,l:S(t),pos:'b'}]},
+            [{txt:'<b>Paso 1:</b> lo que gasta.',op:'+'},{txt:'<b>Paso 2:</b> el vuelto.',op:'-'}].map(function(e,z){return Object.assign(z?T.din('-',t,a+b):T.din('+',a,b),{txt:e.txt});}));}
+        if(v===1){a=p(3,18); k=U.rnd(2,6); for(i=0;i<k;i++) segs.push({v:a,l:i===0||k<=4?U.money(a):''});
+          return plata('Una entrada al zoológico cuesta '+S(a)+'. ¿Cuánto cuestan '+k+' entradas?',a*k,{max:a*k,rows:[{n:'',segs:segs}],llaves:[{r:0,a:0,b:a*k,l:'?',pos:'b'}]},[T.din('x',a,k)]);}
+        if(v===2){a=U.rnd(3,15); k=U.rnd(3,9);
+          return prob(n+' ahorra S/ '+a+' cada semana. ¿En cuántas semanas junta S/ '+a*k+'?',k,'semanas',null,[{op:'/',a:a*k,b:a}]);}
+        a=p(20,60); b=p(3,15);
+        return plata('Una pelota cuesta '+S(a)+'. '+n+' tiene '+S(a-b)+'. ¿Cuánto le falta para comprarla?',b,
+          {max:a,rows:[{n:'Cuesta',segs:[{v:a,l:U.money(a)}]},{n:'Tiene',segs:[{v:a-b,l:U.money(a-b)},{v:b,l:'?',d:true}]}]},[T.din('-',a,a-b)]);},
+      med:function(){
+        var v=U.rnd(0,3),a,b,k,i,segs=[];
+        if(v===0){a=U.rnd(2,6); b=U.rnd(1,(a-1)*20-1)*5+100; if(b%100===0) b+=5;
+          return prob('De una soga de '+a+' m cortan un pedazo de '+Math.floor(b/100)+' m '+b%100+' cm. ¿Cuántos centímetros quedan?',a*100-b,'cm',
+            {max:a*100,rows:[{n:'',segs:[{v:b,l:b+' cm'},{v:a*100-b,l:'?'}]}],llaves:[{r:0,a:0,b:a*100,l:a+' m = '+a*100+' cm',pos:'b'}]},
+            [{txt:'<b>Paso 1:</b> paso todo a centímetros: '+a+' m = '+a*100+' cm y '+Math.floor(b/100)+' m '+b%100+' cm = '+b+' cm.'},{txt:'<b>Paso 2:</b> resto.',op:'-',a:a*100,b:b}]);}
+        if(v===1){a=U.pick([250,350,500,600,750]); k=U.rnd(2,8); for(i=0;i<k;i++) segs.push({v:a,l:i===0?a:''});
+          return prob('Una botella tiene '+a+' ml de jugo. ¿Cuántos mililitros hay en '+k+' botellas?',a*k,'ml',{max:a*k,rows:[{n:'',segs:segs}],llaves:[{r:0,a:0,b:a*k,l:'?',pos:'b'}]},[{op:'x',a:a,b:k}]);}
+        if(v===2){a=U.rnd(21,69)*50; b=U.rnd(21,59)*50; if(a%1000===0) a+=50; if(b%1000===0) b+=50;
+          return prob('Una sandía pesa '+Math.floor(a/1000)+' kg '+a%1000+' g y un melón pesa '+Math.floor(b/1000)+' kg '+b%1000+' g. ¿Cuántos gramos pesan juntos?',a+b,'g',
+            {max:a+b,rows:[{n:'',segs:[{v:a,l:N(a)},{v:b,l:N(b)}]}],llaves:[{r:0,a:0,b:a+b,l:'?',pos:'b'}]},
+            [{txt:'<b>Paso 1:</b> 1 kg = 1 000 g, así que son '+N(a)+' g y '+N(b)+' g.'},{txt:'<b>Paso 2:</b> sumo.',op:'+',a:a,b:b}]);}
+        k=U.rnd(2,9); a=U.rnd(4,25)*5;
+        return prob('Una cinta de '+N(a*k)+' cm se corta en '+k+' pedazos iguales. ¿Cuántos centímetros mide cada pedazo?',a,'cm',null,[{op:'/',a:a*k,b:k}]);},
+      tie:function(){
+        var v=U.rnd(0,2),n=U.pick(NOMBRES),h=U.rnd(1,9),m=U.rnd(0,11)*5,k=U.rnd(5,32)*5,t=h*60+m+k,HM=function(z){return Math.floor(z/60)+':'+U.pad2(z%60);},
+          dur=function(z){var a=Math.floor(z/60),b=z%60; return (a?a+' h':'')+(a&&b?' ':'')+(b?b+' min':'');},
+          fh=function(z){return [U.num(Math.floor(z/60)),U.num(z%60,{rs:U.pad2(z%60)})];},hp=[' ',F(0),' : ',F(1)],
+          sig=(h+1)*60, tr;
+        if(t<=sig) tr='De '+HM(h*60+m)+' avanzo '+dur(k)+' → <b>'+HM(t)+'</b>.';
+        else tr='De '+HM(h*60+m)+' a '+HM(sig)+' hay '+dur(sig-h*60-m)+'. De '+HM(sig)+' a '+HM(t)+' hay '+dur(t-sig)+'. En total: <b>'+dur(k)+'</b>.';
+        if(v===0) return prob2('Una película empieza a las '+HM(h*60+m)+' y dura '+dur(k)+'. ¿A qué hora termina?',hp,fh(t),null,[{txt:tr}],HM(t));
+        if(v===1) return prob2(n+' termina su tarea a las '+HM(t)+'. Le tomó '+dur(k)+'. ¿A qué hora empezó?',hp,fh(h*60+m),null,[{txt:'Voy hacia atrás. '+tr}],HM(h*60+m));
+        return prob2('Un bus sale a las '+HM(h*60+m)+' y llega a las '+HM(t)+'. ¿Cuánto dura el viaje?',[' ',F(0),' h ',F(1),' min'],[U.num(Math.floor(k/60)),U.num(k%60)],null,[{txt:tr}],Math.floor(k/60)+' h '+k%60+' min');}
     });
     return bloques(U.genN(15,gen),15);
   }});
@@ -543,5 +608,6 @@ repaso('repaso3A','3A','Repaso',['posicional','sumres','tablas','multdiv','resto
 repaso('repaso3B','3B','Repaso',['hora','fracciones','angulos','lineas','perimetro','graficos']);
 
 T.EXTRA=EXTRA;
+T.add=add; T.bloques=bloques; T.porTipo=porTipo; T.multiOpt=multiOpt; T.txt={NOMBRES:NOMBRES,OBJ:OBJ,CONT:CONT,nm2:nm2};
 window.TEMAS=T;
 })();

@@ -1,7 +1,7 @@
 /* Operadores Matemáticos — motor de la hoja, premios y paneles. */
 (function(){
 'use strict';
-var U=window.U, T=window.TEMAS;
+var U=window.U, T=window.TEMAS, W=window.TALLER, SOL=window.SOL, DRIVE=window.DRIVE, INFORME=window.INFORME, CONTRA=window.CONTRA;
 var $=function(id){return document.getElementById(id);};
 function el(tag,cls,txt){var e=document.createElement(tag); if(cls)e.className=cls; if(txt!=null)e.textContent=txt; return e;}
 var KEY='sumasRestasV1';
@@ -85,11 +85,13 @@ var MEDALS=[
 [6,7,8,9].forEach(function(n){
   MEDALS.push({g:'3° A',id:'tb'+n,e:'✖️',n:'Tabla del '+n,d:'Aprobó tablas practicando la del '+n+' (con 3 tablas o menos)',t:function(s){return (s.c.tabla[n]||0)>=1;}});
 });
+MEDALS.push({g:'3° A',id:'ct20',e:'⏱️',n:'Veloz',d:'20 aciertos en el contrarreloj de tablas',t:function(s){return s.c.contra20>=1;}});
+MEDALS.push({g:'3° A',id:'ct30',e:'🚀',n:'Supersónico',d:'30 aciertos en el contrarreloj de tablas',t:function(s){return s.c.contra30>=1;}});
 T.list.forEach(function(t){
   MEDALS.push({g:t.g==='3A'?'3° A':'3° B',id:'t_'+t.id,e:t.medal.e,n:t.medal.n,d:'Aprobó una hoja de «'+t.n+'»',t:function(s){return !!(s.temas[t.id]&&s.temas[t.id].pass>=1);}});
 });
 ['3A','3B'].forEach(function(g){
-  var ids=T.list.filter(function(t){return t.g===g&&!t.repaso;}).map(function(t){return t.id;});
+  var ids=T.list.filter(function(t){return t.g===g&&!t.repaso&&!t.extra;}).map(function(t){return t.id;});
   MEDALS.push({g:g==='3A'?'3° A':'3° B',id:'f'+g,e:g==='3A'?'🥇':'🏅',n:'Libro '+g.replace('3','3° ')+' completo',d:'Aprobó todos los temas del libro '+g,
     t:function(s){return ids.every(function(id){return s.temas[id]&&s.temas[id].pass>=1;});}});
 });
@@ -104,8 +106,8 @@ function newDB(){
     owned:{sound:['campanas'],bg:['crema'],avatar:['🦊'],fx:['confeti'],font:['Bangers']},sel:{sound:'campanas',bg:'crema',fx:'confeti',font:'Bangers'},
     cfg:{pass:40,tabletMin:30,sound:true},tablet:{earned:0,used:0},
     ops:{'+':{n:0,ok:0},'-':{n:0,ok:0},'x':{n:0,ok:0},'/':{n:0,ok:0}},
-    sk:{},temas:{},topt:{},
-    c:{sheets:0,perfect:0,pass:0,pass4:0,passExam:0,fast:0,passOp:{'+':0,'-':0,x:0,'/':0,mix:0},passNeg:0,passDec:0,tabla:{}},
+    sk:{},temas:{},topt:{},uso:{},rec:{},pin:'',
+    c:{sheets:0,perfect:0,pass:0,pass4:0,passExam:0,fast:0,passOp:{'+':0,'-':0,x:0,'/':0,mix:0},passNeg:0,passDec:0,tabla:{},contra:0,contra20:0,contra30:0},
     hist:[],cur:null,
     last:{tab:'op',op:'+',dA:2,dB:2,mode:'practice',mix:null,opts:{neg:false,dec:0},tema:{'3A':'tablas','3B':'hora'}}};
 }
@@ -130,8 +132,13 @@ function load(){
   var raw=null; try{raw=JSON.parse(localStorage.getItem(KEY));}catch(e){}
   DB=merge(newDB(),raw);
   if(raw&&raw.cur) DB.cur=raw.cur;
+  migrar();
 }
+/* quien tenía marcados todos los tipos de problema recibe también los nuevos */
+function migrar(){var p=DB.topt.problemas; if(p&&p.tipos&&p.tipos.join()==='suma,resta,comp,mas,mult,div,veces,dos') delete p.tipos;}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}
+/* guarda y avisa a Drive que hay progreso nuevo */
+function commit(){save(); DRIVE.touch();}
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function today(){return ymd(new Date());}
 function yesterday(){return ymd(new Date(Date.now()-864e5));}
@@ -192,13 +199,18 @@ function tot(){return cur.items.length;}
 
 /* ===================== respuestas ===================== */
 function rightF(f){
+  if(f.t==='mb'||f.t==='mat') return W.right(f);
   if(f.t==='ch') return f.ans===f.r;
   var n=String(f.ans).replace(',','.');
   return /^-?\d+(\.\d+)?$/.test(n)&&Math.abs(Number(n)-f.r)<1e-9;
 }
-function fullF(f){return f.ans!==''&&!(f.t==='num'&&/^-?$|,$/.test(f.ans));}
+function fullF(f){if(f.t==='mb'||f.t==='mat') return W.full(f,cur.mode==='exam'); return f.ans!==''&&!(f.t==='num'&&/^-?$|,$/.test(f.ans));}
 function filled(it){return it.f.every(fullF);}
-function isRight(it){return it.f.every(rightF);}
+function isRight(it){
+  if(it.f.every(rightF)) return true;
+  if(!it.fq) return false; /* fracciones: también vale una equivalente (1/2 = 2/4) */
+  var n=+it.f[0].ans, d=+it.f[1].ans; return filled(it)&&d>0&&n*it.f[1].r===it.f[0].r*d;
+}
 function sig(it){return it.f.map(function(f){return f.ans;}).join('|');}
 function solText(it){return it.sol||it.f.map(function(f){return f.rs;}).join(' · ');}
 function started(){return cur&&!cur.done&&cur.items.some(function(i){return i.f.some(function(f){return f.ans!=='';});});}
@@ -241,8 +253,24 @@ function renderItem(it,i,card){
   var q=el('div','q');
   it.p.forEach(function(p){q.appendChild(renderPart(p,it,i));});
   q.appendChild(el('span','mk')); q.appendChild(el('span','fix'));
+  if(SOL.de(it)){
+    var sb=el('button','solb noprint',card?'🔍 ¿Cómo se hace?':'🔍'); sb.type='button'; sb.hidden=true; sb.setAttribute('aria-label','Ver cómo se resuelve');
+    sb.addEventListener('mousedown',function(e){e.preventDefault();}); sb.addEventListener('click',function(){verSol(it);}); q.appendChild(sb);
+  }
   cell.appendChild(q); cells.push(cell);
   return cell;
+}
+function verSol(it){
+  openModal('🔍 Paso a paso',function(b){var d=el('div','sol'); d.innerHTML=SOL.html(SOL.de(it)); b.appendChild(d); b.appendChild(el('p','solr','Respuesta: '+solText(it)));});
+}
+function widget(it,i,fi){
+  var f=it.f[fi], w=W.build(f,{
+    practice:function(){return cur.mode==='practice';},
+    locked:function(){return cur.done||it.st==='ok';},
+    set:function(v){f.ans=v; startTimer(); if(cur.mode==='practice'&&it.st==='bad'){it.st=''; it.checked=''; paintMark(i);} updateProg(); if(f.t==='mb'&&cur.mode==='practice'&&filled(it)) setTimeout(function(){check(i,true);},0); save();},
+    send:function(){if(filled(it)) check(i,true);}
+  });
+  w._fi=fi; return w;
 }
 function renderPart(p,it,i){
   if(typeof p==='string') return el('span','eq',p);
@@ -257,6 +285,7 @@ function renderPart(p,it,i){
 }
 function field(it,i,fi){
   var f=it.f[fi];
+  if(f.t==='mb'||f.t==='mat') return widget(it,i,fi);
   if(f.t==='ch'){
     var g=el('span','chs'+(f.o.join('').length>12?' wrap':''));
     f.o.forEach(function(opt){
@@ -311,13 +340,22 @@ function layout(force){
   Array.prototype.forEach.call(simple,function(b){
     b.style.setProperty('--cols',cols); b.style.setProperty('--rows',Math.ceil((+b.dataset.n||9)/cols)); b.style.setProperty('--fs',fs+'px');
   });
+  /* al corregir aparece la solución junto a la casilla: si no cabe, se achica la letra */
+  var min=force?10:12, its=sh.querySelectorAll('.blk:not(.cards) .it');
+  while(cur.done&&fs>min&&Array.prototype.some.call(its,function(c){return c.scrollWidth>c.clientWidth+1;})){
+    fs--; Array.prototype.forEach.call(simple,function(b){b.style.setProperty('--fs',fs+'px');});
+  }
 }
 function paintMark(i){
   var it=cur.items[i], c=cells[i], mk=c.querySelector('.mk'), fx=c.querySelector('.fix');
   c.classList.remove('ok','bad'); mk.textContent=''; fx.textContent='';
   if(it.st==='ok'){c.classList.add('ok'); mk.textContent='✔';}
   else if(it.st==='bad'){c.classList.add('bad'); mk.textContent='✘'; if(cur.done) fx.textContent='→ '+solText(it);}
-  var lock=cur.done||it.st==='ok';
+  var lock=cur.done||it.st==='ok', sb=c.querySelector('.solb');
+  if(sb) sb.hidden=!(cur.done?!it.first:(it.st==='bad'&&it.tries>=2));
+  Array.prototype.forEach.call(c.querySelectorAll('.wdg'),function(w){
+    var f=it.f[w._fi]; w.classList.toggle('wok',it.st!==''&&rightF(f)); w.classList.toggle('wbad',it.st==='bad'&&!rightF(f)); w._paint();
+  });
   Array.prototype.forEach.call(c.querySelectorAll('input'),function(inp){
     inp.readOnly=lock; inp.classList.toggle('wf',it.st==='bad'&&!rightF(it.f[inp._f]));
   });
@@ -432,11 +470,12 @@ function finish(auto){
     if(cur.mode==='exam'){var g=filled(it)&&isRight(it); it.first=g; it.st=g?'ok':'bad'; it.tries=Math.max(it.tries,1);}
     else if(it.st!=='ok'){it.st='bad'; it.first=false;}
   });
-  var n=tot(), ok=cur.items.filter(function(i){return i.first;}).length;
+  var n=tot(), ok=cur.items.filter(function(i){return i.first;}).length, hs={};
   var st=starsFor(ok), pass=ok>=passN(n);
   cur.items.forEach(function(it){
     if(DB.ops[it.s]){DB.ops[it.s].n++; if(it.first) DB.ops[it.s].ok++;}
     var k=DB.sk[it.s]||(DB.sk[it.s]={n:0,ok:0}); k.n++; if(it.first) k.ok++;
+    var z=hs[it.s]||(hs[it.s]=[0,0]); z[0]++; if(it.first) z[1]++;
   });
   DB.stars+=st.total;
   var td=today(), s=DB.streak;
@@ -462,16 +501,18 @@ function finish(auto){
     if(n===45&&cur.secs<=300) c.fast++;
     DB.tablet.earned+=DB.cfg.tabletMin;
   }
-  DB.hist.push({d:td,t:Date.now(),k:cur.k,tema:cur.tema||null,label:cur.label,op:cur.op||null,dA:cur.dA||0,dB:cur.dB||0,mode:cur.mode,ok:ok,tot:n,secs:cur.secs,neg:!!negOn,dec:decOn?cur.opts.dec:0});
-  if(DB.hist.length>300) DB.hist=DB.hist.slice(-300);
-  var fresh=[]; MEDALS.forEach(function(m){ if(!DB.medals[m.id]&&m.t(DB)){DB.medals[m.id]=Date.now(); fresh.push(m);} });
+  DB.hist.push({d:td,t:Date.now(),k:cur.k,tema:cur.tema||null,label:cur.label,op:cur.op||null,dA:cur.dA||0,dB:cur.dB||0,mode:cur.mode,ok:ok,tot:n,secs:cur.secs,neg:!!negOn,dec:decOn?cur.opts.dec:0,sk:hs});
+  if(DB.hist.length>1000) DB.hist=DB.hist.slice(-1000);
   cur.result={ok:ok,stars:st,pass:pass,min:pass?DB.cfg.tabletMin:0};
-  save();
+  var fresh=nuevasMedallas(); commit();
   for(var i=0;i<n;i++) paintMark(i);
   $('bFinish').hidden=true; updateKp(); $('notaTxt').textContent=ok; updateProg(); updateChips();
   if(cur.k==='tema') renderTopics();
   showResult(); celebrate(ok);
-  fresh.forEach(function(m,j){setTimeout(function(){toast('🏅 Nueva medalla: '+m.n); if(DB.cfg.sound) try{seq([784,988],.1,.3,'sine',.2);}catch(e){}},2200+j*2800);});
+  avisaMedallas(fresh); layout(false);
+}
+function nuevasMedallas(){var f=[]; MEDALS.forEach(function(m){ if(!DB.medals[m.id]&&m.t(DB)){DB.medals[m.id]=Date.now(); f.push(m);} }); return f;}
+function avisaMedallas(f){f.forEach(function(m,j){setTimeout(function(){toast('🏅 Nueva medalla: '+m.n); if(DB.cfg.sound) try{seq([784,988],.1,.3,'sine',.2);}catch(e){}},2200+j*2800);});
 }
 function showResult(){
   var r=cur.result, n=tot(), P=passN(n), M=scaled(30,n), box=$('res'); box.textContent=''; box.hidden=false;
@@ -515,6 +556,7 @@ function updateChips(){
   $('chStars').textContent='⭐ '+balance();
   $('chStreak').textContent='🔥 '+(DB.streak.last===today()||DB.streak.last===yesterday()?DB.streak.count:0);
   var tl=tabletLeft(); $('chTab').hidden=tl<=0; $('chTab').textContent='🎮 '+tl+' min';
+  pintaUso();
 }
 function digOpts(s){for(var d=1;d<=4;d++){var o=el('option',null,d+(d===1?' dígito':' dígitos')); o.value=d; s.appendChild(o);}}
 function fillControls(){
@@ -560,6 +602,8 @@ function renderTopics(){
     };
     box.appendChild(b);
   });
+  if(tab==='3A'){var cr=el('button','cr'); cr.appendChild(el('span',null,'⏱️')); cr.appendChild(el('span',null,'Contrarreloj')); cr.title='60 segundos de tablas contra tu récord';
+    cr.onclick=function(){openModal('⏱️ Contrarreloj de tablas',CONTRA.menu);}; box.appendChild(cr);}
 }
 function renderTopt(t,o){
   var box=$('topt'); box.textContent='';
@@ -665,13 +709,89 @@ function switchTab(m){
 
 /* ===================== ventanas ===================== */
 function openModal(title,fn){
+  CONTRA.parar();
   var s=$('msheet'); s.textContent='';
   var h=el('div','sh'); h.appendChild(el('h2',null,title));
   var x=el('button','btn','✕ Cerrar'); x.onclick=closeModal; h.appendChild(x); s.appendChild(h);
   var body=el('div'); s.appendChild(body); fn(body);
   $('modal').classList.add('on');
 }
-function closeModal(){$('modal').classList.remove('on');}
+function closeModal(){CONTRA.parar(); $('modal').classList.remove('on'); var f=alCerrar; alCerrar=null; if(f) f();}
+var alCerrar=null;
+
+/* ----- PIN de padres (igual que en Karaoke de lectura) ----- */
+var unlockUntil=0;
+function gate(fn){
+  if(!DB.pin||Date.now()<unlockUntil){fn(); return;}
+  openModal('🔒 PIN de padres',function(body){
+    body.appendChild(el('p',null,'Esta parte es para papá o mamá. Escribe el PIN.'));
+    var r=el('div','cfg'), inp=pinField('PIN'), msg=el('p','small'), ok=el('button','btn good','Entrar'); msg.setAttribute('role','status');
+    function probar(){ if(inp.value===DB.pin){unlockUntil=Date.now()+5*60*1000; fn();} else{msg.textContent='PIN incorrecto.'; inp.value=''; inp.focus();} }
+    ok.onclick=probar; inp.onkeydown=function(e){if(e.key==='Enter') probar();};
+    r.appendChild(inp); r.appendChild(ok); body.appendChild(r); body.appendChild(msg);
+    setTimeout(function(){try{inp.focus();}catch(e){}},50);
+  });
+}
+function pinField(l){var i=el('input','pin'); i.type='password'; i.inputMode='numeric'; i.maxLength=6; i.autocomplete='off'; i.placeholder=l; i.setAttribute('aria-label',l); return i;}
+function renderPin(body){
+  body.appendChild(el('h3',null,'🔒 PIN de padres'));
+  body.appendChild(el('p','small',DB.pin?'Hay un PIN activo: protege este panel. Se pide de nuevo después de 5 minutos.':'Opcional: un PIN de 4 a 6 números para que tu hijo no cambie ajustes ni borre el progreso. No es una clave de seguridad, solo evita cambios por accidente.'));
+  var r=el('div','cfg'), inp=pinField(DB.pin?'Nuevo PIN':'4 a 6 números'), sv=el('button','btn good',DB.pin?'Cambiar PIN':'Activar PIN'), msg=el('p','small'); msg.setAttribute('role','status');
+  sv.onclick=function(){
+    if(!/^\d{4,6}$/.test(inp.value)){msg.textContent='Usa de 4 a 6 números.'; return;}
+    DB.pin=inp.value; unlockUntil=Date.now()+5*60*1000; save(); toast('PIN guardado ✔ Anótalo en un lugar seguro'); reopen(renderParents,'👨‍👩‍👦 Padres');
+  };
+  r.appendChild(inp); r.appendChild(sv);
+  if(DB.pin){var q=el('button','btn','Quitar PIN'); q.onclick=function(){DB.pin=''; save(); reopen(renderParents,'👨‍👩‍👦 Padres');}; r.appendChild(q);}
+  body.appendChild(r); body.appendChild(msg);
+}
+
+/* ----- tiempo de estudio: cuenta con la app a la vista y uso en los últimos 2 minutos ----- */
+var ultAct=Date.now(), ultTic=Date.now(), usoPend=0;
+function activo(){ultAct=Date.now();}
+function usoHoy(){return DB.uso[today()]||0;}
+function pintaUso(){$('chUso').textContent='📖 '+Math.floor(usoHoy()/60)+' min';}
+function ticUso(){
+  var n=Date.now(), d=Math.min(5,(n-ultTic)/1000); ultTic=n;
+  if(document.hidden||n-ultAct>120000) return;
+  usoPend+=d; if(usoPend<1) return;
+  var k=today(), e=Math.floor(usoPend); usoPend-=e; DB.uso[k]=(DB.uso[k]||0)+e;
+  if(DB.uso[k]%15<e) save(); pintaUso();
+}
+
+/* ----- Google Drive ----- */
+function pintaDrive(){
+  var b=$('bSync'); b.hidden=!DRIVE.on(); b.textContent=DRIVE.busy()?'⏳':(DRIVE.sucio()?'☁️ ●':'☁️ ✓'); b.title=DRIVE.info();
+  var i=$('driveInfo'); if(i) i.textContent=DRIVE.info()||'Sin conectar';
+}
+function elegirCopia(yo,dr,rel){
+  return new Promise(function(res){
+    var listo=false; function fin(v){if(listo) return; listo=true; alCerrar=null; closeModal(); res(v);}
+    openModal('☁️ ¿Qué progreso vale?',function(b){
+      b.appendChild(el('p',null,'Hay progreso en Drive y también en este dispositivo.'));
+      [['drive','Usar el de Drive',dr],['local','Usar el de este dispositivo',yo]].forEach(function(x){
+        var c=el('div','cfg'), t=el('button','btn pri',x[1]); t.onclick=function(){if(confirm(x[1]+'. El otro progreso se reemplaza. ¿Continuar?')) fin(x[0]);};
+        c.style.margin='8px 0'; c.appendChild(t); c.appendChild(el('span',null,(x[2].hist||[]).length+' hojas · ⭐ '+x[2].stars+' ganadas')); b.appendChild(c);
+      });
+      if(rel) b.appendChild(el('p','small','Las dos copias comparten hojas, así que no se pueden sumar sin contarlas doble. Elige la que tenga más.'));
+      else{var s=el('button','btn','Sumar los dos'); s.onclick=function(){fin('sumar');}; b.appendChild(s); b.appendChild(el('p','small','Suma solo si practicó hojas distintas en cada dispositivo.'));}
+    });
+    alCerrar=function(){listo=true; res(null);};
+  });
+}
+function aplicarDrive(d){
+  var c=DB.cur, p=DB.pin, l=DB.last; DB=merge(newDB(),d); DB.cur=c; DB.pin=p; DB.last=l; migrar(); save();
+  applyTheme(); updateChips(); if(cur.k==='tema') renderTopics();
+}
+function renderDrive(body){
+  body.appendChild(el('h3',null,'☁️ Google Drive'));
+  var r=el('div','cfg'), b=el('button','btn pri',DRIVE.on()?'☁️ Sincronizar ahora':'☁️ Conectar con Drive'), i=el('span','small',DRIVE.info()||'Sin conectar'); i.id='driveInfo';
+  b.onclick=function(){DRIVE.sync().then(function(ok){if(ok){toast('Sincronizado con Drive ✔'); if($('driveInfo')) reopen(renderParents,'👨‍👩‍👦 Padres');}});};
+  r.appendChild(b); r.appendChild(i);
+  if(DRIVE.on()){var q=el('button','btn','Desconectar'); q.onclick=function(){DRIVE.olvidar(); reopen(renderParents,'👨‍👩‍👦 Padres');}; r.appendChild(q);}
+  body.appendChild(r);
+  body.appendChild(el('p','small','Guarda el progreso en una carpeta oculta de tu Drive y lo junta con el de tus otros dispositivos. Se sube al terminar cada hoja; Google pide reconectar cada hora con un toque en ☁️. El PIN no se sube.'));
+}
 function reopen(fn,title){var sc=$('msheet').scrollTop; openModal(title,fn); $('msheet').scrollTop=sc;}
 
 function renderShop(body){
@@ -686,9 +806,9 @@ function renderShop(body){
       c.appendChild(el('div',null,it.n));
       var b=el('button','btn');
       if(sel){b.textContent='✔ En uso'; b.disabled=true;}
-      else if(owned){b.textContent='Usar'; b.onclick=function(){ if(kind==='avatar')DB.avatar=it.id; else DB.sel[kind]=it.id; save(); applyTheme(); updateChips(); reopen(renderShop,'🛍️ Tienda');};}
+      else if(owned){b.textContent='Usar'; b.onclick=function(){ if(kind==='avatar')DB.avatar=it.id; else DB.sel[kind]=it.id; commit(); applyTheme(); updateChips(); reopen(renderShop,'🛍️ Tienda');};}
       else{b.textContent='⭐ '+it.cost; b.classList.add('pri'); b.disabled=balance()<it.cost;
-        b.onclick=function(){ if(balance()<it.cost) return; DB.spent+=it.cost; DB.owned[kind].push(it.id); if(kind==='avatar')DB.avatar=it.id; else DB.sel[kind]=it.id; save(); applyTheme(); updateChips(); toast('¡Comprado: '+it.n+'!'); reopen(renderShop,'🛍️ Tienda');};}
+        b.onclick=function(){ if(balance()<it.cost) return; DB.spent+=it.cost; DB.owned[kind].push(it.id); if(kind==='avatar')DB.avatar=it.id; else DB.sel[kind]=it.id; commit(); applyTheme(); updateChips(); toast('¡Comprado: '+it.n+'!'); reopen(renderShop,'🛍️ Tienda');};}
       if(kind==='sound'||kind==='fx'){
         var p=el('button','btn','▶ Probar'); p.onclick=function(){ if(kind==='sound'){try{SOUNDS[it.id].play();}catch(e){}} else {var o=DB.sel.fx; DB.sel.fx=it.id; fx(); DB.sel.fx=o;} };
         c.appendChild(p);
@@ -729,7 +849,7 @@ function renderParents(body){
   H.forEach(function(h){var t=h.tot||45; tq+=t; ok+=h.ok; secs+=h.secs; v20+=h.ok*20/t; best=Math.max(best,h.ok*20/t);});
   body.appendChild(el('h3',null,'📊 Estadísticas globales'));
   var k=el('div','kpis');
-  [[n,'hojas'],[pct(ok,tq)+'%','aciertos'],[n?(v20/n).toFixed(1):'–','nota media /20'],[n?Math.round(best):'–','mejor nota /20'],[n?fmt(Math.round(secs/n)):'–','tiempo medio'],['🔥 '+DB.streak.best,'mejor racha'],[tabletLeft()+' min','tablet disponible']].forEach(function(x){
+  [[n,'hojas'],[pct(ok,tq)+'%','aciertos'],[n?(v20/n).toFixed(1):'–','nota media /20'],[n?Math.round(best):'–','mejor nota /20'],[n?fmt(Math.round(secs/n)):'–','tiempo medio'],['🔥 '+DB.streak.best,'mejor racha'],[INFORME.hm(usoHoy()),'estudio hoy'],[INFORME.hm(Object.keys(DB.uso).reduce(function(a,k){return a+DB.uso[k];},0)),'estudio total'],[tabletLeft()+' min','tablet disponible']].forEach(function(x){
     var d=el('div','kpi'); d.appendChild(el('b',null,x[0])); d.appendChild(el('span','small',x[1])); k.appendChild(d);
   });
   body.appendChild(k);
@@ -740,6 +860,8 @@ function renderParents(body){
   body.appendChild(t);
   var sinUsar=T.list.filter(function(x){return x.s&&!DB.sk[x.s];}).map(function(x){return x.n;});
   if(sinUsar.length) body.appendChild(el('p','small','Temas de 3° aún sin practicar: '+sinUsar.join(', ')+'.'));
+  body.appendChild(el('h3',null,'📈 Avance por semana'));
+  INFORME.panel(body);
   body.appendChild(el('h3',null,'🕘 Últimas hojas'));
   var t2=el('table'), h2=el('tr'); ['Día','Tipo','Modo','Nota','Tiempo'].forEach(function(x){h2.appendChild(el('th',null,x));}); t2.appendChild(h2);
   H.slice(-15).reverse().forEach(function(h){
@@ -753,22 +875,25 @@ function renderParents(body){
   body.appendChild(el('h3',null,'🎮 Tablet'));
   var tr=el('div','cfg');
   tr.appendChild(el('span',null,'Disponible: '+tabletLeft()+' min'));
-  var u=el('button','btn','Marcar como usada'); u.onclick=function(){var v=prompt('¿Cuántos minutos usó? (déjalo vacío para todos)',''); if(v===null)return; var m=v===''?tabletLeft():Math.max(0,parseInt(v,10)||0); DB.tablet.used+=Math.min(m,tabletLeft()); save(); updateChips(); reopen(renderParents,'👨‍👩‍👦 Padres');};
+  var u=el('button','btn','Marcar como usada'); u.onclick=function(){var v=prompt('¿Cuántos minutos usó? (déjalo vacío para todos)',''); if(v===null)return; var m=v===''?tabletLeft():Math.max(0,parseInt(v,10)||0); DB.tablet.used+=Math.min(m,tabletLeft()); commit(); updateChips(); reopen(renderParents,'👨‍👩‍👦 Padres');};
   tr.appendChild(u); body.appendChild(tr);
 
   body.appendChild(el('h3',null,'⚙️ Ajustes'));
   var cf=el('div','cfg');
   function numField(label,key,min,max){
     var l=el('label',null,label+' '), i=el('input'); i.type='number'; i.min=min; i.max=max; i.value=DB.cfg[key];
-    i.onchange=function(){var v=Math.max(min,Math.min(max,parseInt(i.value,10)||min)); DB.cfg[key]=v; i.value=v; save();};
+    i.onchange=function(){var v=Math.max(min,Math.min(max,parseInt(i.value,10)||min)); DB.cfg[key]=v; i.value=v; commit();};
     l.appendChild(i); cf.appendChild(l);
   }
   numField('Nota mínima para tablet (de 45)','pass',1,45);
   numField('Minutos de tablet','tabletMin',1,240);
-  var ln=el('label',null,'Nombre '), ni=el('input'); ni.type='text'; ni.value=DB.name; ni.onchange=function(){DB.name=ni.value.trim(); if(cur&&!cur.done){cur.name=DB.name; $('nm').value=DB.name;} save(); updateChips();}; ln.appendChild(ni); cf.appendChild(ln);
-  var ls=el('label',null,'Sonidos '), si=el('input'); si.type='checkbox'; si.checked=DB.cfg.sound; si.onchange=function(){DB.cfg.sound=si.checked; save();}; ls.appendChild(si); cf.appendChild(ls);
+  var ln=el('label',null,'Nombre '), ni=el('input'); ni.type='text'; ni.value=DB.name; ni.onchange=function(){DB.name=ni.value.trim(); if(cur&&!cur.done){cur.name=DB.name; $('nm').value=DB.name;} commit(); updateChips();}; ln.appendChild(ni); cf.appendChild(ln);
+  var ls=el('label',null,'Sonidos '), si=el('input'); si.type='checkbox'; si.checked=DB.cfg.sound; si.onchange=function(){DB.cfg.sound=si.checked; commit();}; ls.appendChild(si); cf.appendChild(ls);
   body.appendChild(cf);
   body.appendChild(el('p','small','En las hojas de 15 problemas la nota mínima se ajusta sola (40 de 45 → 14 de 15).'));
+
+  renderPin(body);
+  renderDrive(body);
 
   body.appendChild(el('h3',null,'💾 Respaldo'));
   var bk=el('div','cfg');
@@ -778,12 +903,13 @@ function renderParents(body){
   body.appendChild(bk);
   body.appendChild(el('p','small','El progreso se guarda solo en este dispositivo y navegador. El respaldo es un archivo JSON con estrellas, compras, medallas, estadísticas e historial: úsalo para pasar a otra tablet o desde la versión de archivo a la versión web. «Enviar por correo» abre el menú para compartir: elige Gmail y envíatelo. Para restaurar sirve el .json o el .json.txt que llega por correo.'));
   var rs=el('button','btn','🗑️ Borrar todo el progreso'); rs.style.marginTop='10px';
-  rs.onclick=function(){ if(confirm('Se borrará TODO el progreso de este dispositivo. ¿Seguro?')&&confirm('Última confirmación: no se puede deshacer (descarga un respaldo antes).')){ DB=newDB(); save(); boot(); closeModal(); } };
+  rs.onclick=function(){ if(confirm('Se borrará TODO el progreso de este dispositivo y se desconectará de Drive (la copia de Drive no se borra). ¿Seguro?')&&confirm('Última confirmación: no se puede deshacer (descarga un respaldo antes).')){ var p=DB.pin; DB=newDB(); DB.pin=p; DRIVE.olvidar(); save(); boot(); closeModal(); } };
   body.appendChild(rs);
 }
 /* Respaldo: el menú Compartir de Android abre Gmail con el archivo adjunto.
    Chrome solo deja compartir algunos tipos (.txt sí, .json no) y lo rechaza recién al compartir,
    así que el archivo va como .json.txt (adentro es el mismo JSON). */
+function respaldo(){var o=JSON.parse(JSON.stringify(DB)); delete o.pin; return JSON.stringify(o,null,1);}
 function backupName(){var d=new Date(); return 'operadores-matematicos-respaldo-'+today()+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');}
 function downloadBackup(name,json){
   var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([json],{type:'application/json'})); a.download=name+'.json';
@@ -799,14 +925,14 @@ function shareBackup(name,json,title,text){
 }
 function sendBackup(){
   var name=backupName(), d=today().split('-').reverse().join('/');
-  shareBackup(name,JSON.stringify(DB,null,1),'Respaldo Operadores Matemáticos '+d,
+  shareBackup(name,respaldo(),'Respaldo Operadores Matemáticos '+d,
     'Respaldo de Operadores Matemáticos del '+d+'. Para restaurarlo: Padres → 💾 Respaldo → 📂 Restaurar respaldo.').then(function(r){
     if(r.indexOf('error')===0) alert('No se pudo compartir ('+r.slice(7)+'). Usa «Guardar archivo» y mándame una foto de este mensaje.');
     else toast(r==='shared'?'Elige Gmail y envíatelo ✔':r==='cancel'?'No se envió':'Este navegador no deja compartir archivos: se guardó en Descargas');
   });
 }
 function exportJSON(){
-  downloadBackup(backupName(),JSON.stringify(DB,null,1));
+  downloadBackup(backupName(),respaldo());
   toast('Respaldo guardado en Descargas');
 }
 function importJSON(file){
@@ -815,7 +941,7 @@ function importJSON(file){
     var o; try{o=JSON.parse(String(rd.result||'').replace(/^\uFEFF/,'').trim());}catch(e){alert('El archivo no es un respaldo válido.'); return;}
     if(!o||o.v!==1||typeof o.stars!=='number'||!o.ops||!o.c){alert('Este archivo no parece un respaldo de Operadores Matemáticos.'); return;}
     if(!confirm('Se reemplazará el progreso actual por el del respaldo ('+(o.hist?o.hist.length:0)+' hojas, '+o.stars+' ⭐). ¿Continuar?')) return;
-    DB=merge(newDB(),o); if(o.cur) DB.cur=o.cur; save(); boot(); closeModal(); toast('Respaldo restaurado ✔');
+    var p=DB.pin; DB=merge(newDB(),o); DB.pin=p; if(o.cur) DB.cur=o.cur; migrar(); save(); DRIVE.sinBase(); boot(); closeModal(); toast('Respaldo restaurado ✔');
   };
   rd.readAsText(file);
 }
@@ -861,7 +987,13 @@ function boot(){
   if(cur.done&&cur.result){showResult();} else {$('res').hidden=true;}
   running=false; clearInterval(timerId);
 }
-fillControls(); load(); boot();
+fillControls(); load();
+var API={db:function(){return DB;},T:T,U:U,SKN:SKN,today:today,fmt:fmt,histLabel:histLabel,save:commit,chips:updateChips,blip:blip,activo:activo,
+  medallas:function(){avisaMedallas(nuevasMedallas());},fiesta:function(){fx(); if(DB.cfg.sound) try{SOUNDS[DB.sel.sound].play();}catch(e){}},
+  onDrive:pintaDrive,elegir:elegirCopia,aplicar:aplicarDrive};
+INFORME.init(API); CONTRA.init(API); boot(); DRIVE.init(API);
+['pointerdown','keydown','input','scroll'].forEach(function(e){document.addEventListener(e,activo,{passive:true,capture:true});});
+setInterval(ticUso,1000);
 ['dA','dB','op','neg','dec','decN'].forEach(function(id){$(id).addEventListener('change',onControl);});
 Array.prototype.forEach.call(document.querySelectorAll('input[name=mode]'),function(r){r.addEventListener('change',onControl);});
 TABS.forEach(function(x){$('tab_'+x).onclick=function(){switchTab(x);};});
@@ -870,7 +1002,8 @@ $('bPrint').onclick=doPrint;
 $('bFinish').onclick=function(){finish(false);};
 $('bShop').onclick=$('bAvatar').onclick=function(){openModal('🛍️ Tienda',renderShop);};
 $('bMed').onclick=function(){openModal('🏅 Medallas',renderMedals);};
-$('bPar').onclick=function(){openModal('👨‍👩‍👦 Padres',renderParents);};
+$('bPar').onclick=function(){gate(function(){openModal('👨‍👩‍👦 Padres',renderParents);});};
+$('bSync').onclick=function(){DRIVE.sync().then(function(ok){toast(ok?'Sincronizado con Drive ✔':DRIVE.info());});};
 $('chStars').onclick=function(){openModal('🛍️ Tienda',renderShop);};
 $('modal').addEventListener('click',function(e){if(e.target===$('modal')) closeModal();});
 $('nm').addEventListener('input',function(){cur.name=$('nm').value; save();});
@@ -896,6 +1029,6 @@ if(window.visualViewport){window.visualViewport.addEventListener('resize',placeK
 
 /* para pruebas automáticas */
 window.__sr={T:T,U:U,cur:function(){return cur;},db:function(){return DB;},newCur:newCur,temaOpts:temaOpts,rightF:rightF,
-  answerAll:function(right){cur.items.forEach(function(it){it.f.forEach(function(f){f.ans=right?(f.t==='ch'?f.r:f.rs):(f.t==='ch'?f.o.filter(function(x){return x!==f.r;})[0]:'9999');});});},
-  finish:finish,render:renderSheet};
+  answerAll:function(right){cur.items.forEach(function(it){it.f.forEach(function(f){if(f.t==='mb'){f.ans=right?f.ok[0]:'pp:?|?|?'; return;} if(f.t==='mat'){f.ans=right?f.sa:'1:1'; f.sent=true; return;}f.ans=right?(f.t==='ch'?f.r:f.rs):(f.t==='ch'?f.o.filter(function(x){return x!==f.r;})[0]:'9999');});});},
+  finish:finish,render:renderSheet,isRight:isRight};
 })();

@@ -160,6 +160,17 @@ D.dinero=function(lista){
   return svg(W,y+rowH+6,b);
 };
 
+/* una sola moneda o billete (para arrastrar) */
+D.pieza=function(v){
+  if(v>=1000){
+    var col={1000:'#c8e6c9',2000:'#ffe0b2',5000:'#f8bbd0',10000:'#bbdefb'}[v];
+    return svg(66,34,'<rect x="1" y="1" width="64" height="32" rx="4" fill="'+col+'" stroke="#2e7d32" stroke-width="2"/>'+text(33,22,'S/ '+v/100,{fs:13,b:1}));
+  }
+  return svg(38,38,'<circle cx="19" cy="19" r="18" fill="'+(v<100?'#e3b448':'#cfcfcf')+'" stroke="#7a6a3a" stroke-width="2"/>'+
+    (v>=200?'<circle cx="19" cy="19" r="12" fill="#e3b448" stroke="#7a6a3a" stroke-width="1"/>':'')+
+    text(19,23,v<100?v+'c':'S/'+v/100,{fs:v<100?11:10,b:1}));
+};
+
 /* ---------- modelo de barras de Singapur ----------
    rows: [{n:'Ana', segs:[{v:245,l:'245'},{v:378,l:'?',d:true}]}]
    llaves: [{r:0, a:0, b:623, l:'?', pos:'t'|'b'}]   (a y b en unidades del problema)
