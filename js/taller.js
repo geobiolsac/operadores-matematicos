@@ -11,8 +11,14 @@ function el(tag,cls,txt){var e=document.createElement(tag); if(cls)e.className=c
 W.cuenta=function(ans){var o={}; String(ans||'').split('|').forEach(function(s){var p=s.split(':'); if(p.length===2) o[p[0]]=+p[1];}); return o;};
 W.serie=function(o){return Object.keys(o).filter(function(k){return o[k]>0;}).sort(function(a,b){return b-a;}).map(function(k){return k+':'+o[k];}).join('|');};
 W.total=function(ans){var o=W.cuenta(ans), t=0; Object.keys(o).forEach(function(k){t+=k*o[k];}); return t;};
-W.right=function(f){return f.t==='mb'?f.ok.indexOf(f.ans)>=0:(f.ans!==''&&W.total(f.ans)===f.r);};
-W.full=function(f,exam){return f.t==='mb'?(f.ans!==''&&f.ans.indexOf('_')<0):(f.ans!==''&&(!!f.sent||exam));};
+/* campos con interacción propia: t -> {build,right,full}. casillas.js agrega el suyo ('dc') */
+W.t={
+  mb:{build:buildMb,right:function(f){return f.ok.indexOf(f.ans)>=0;},full:function(f){return f.ans!==''&&f.ans.indexOf('_')<0;}},
+  mat:{build:buildMat,right:function(f){return f.ans!==''&&W.total(f.ans)===f.r;},full:function(f,exam){return f.ans!==''&&(!!f.sent||exam);}}
+};
+W.es=function(f){return Object.prototype.hasOwnProperty.call(W.t,f.t);};
+W.right=function(f){return W.t[f.t].right(f);};
+W.full=function(f,exam){return W.t[f.t].full(f,exam);};
 /* menor cantidad de piezas */
 function minimo(v,pcs){var o={}; pcs.forEach(function(p){var n=Math.floor(v/p); if(n){o[p]=n; v-=n*p;}}); return W.serie(o);}
 W.minimo=minimo;
@@ -150,7 +156,7 @@ function buildMat(f,api){
   box._paint=pinta; pinta();
   return box;
 }
-W.build=function(f,api){return f.t==='mb'?buildMb(f,api):buildMat(f,api);};
+W.build=function(f,api){return W.t[f.t].build(f,api);};
 
 /* ===================== tema: arma el modelo ===================== */
 function antes(id,t){ /* registra y lo coloca antes del repaso */

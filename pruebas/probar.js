@@ -1,7 +1,7 @@
-// Pruebas sin navegador: node pruebas/probar.js  (generadores, soluciones paso a paso, taller y mezcla de Drive)
+// Pruebas sin navegador: node pruebas/probar.js  (generadores, soluciones paso a paso, taller, división en casillas y mezcla de Drive)
 const fs=require('fs'), vm=require('vm'), path=require('path');
 const ctx={Math,console,String,Number,Array,Object,JSON}; ctx.window=ctx; vm.createContext(ctx);
-['util.js','dibujos.js','solucion.js','temas.js','taller.js','drive.js'].forEach(f=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',f),'utf8'),ctx,{filename:f}));
+['util.js','dibujos.js','solucion.js','temas.js','taller.js','casillas.js','drive.js'].forEach(f=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',f),'utf8'),ctx,{filename:f}));
 const T=ctx.TEMAS, U=ctx.U, REP=+process.argv[2]||25;
 let errs=0, total=0, nex=0;
 function bad(t,msg,it){ if(errs<25) console.log('✘',t,msg,it?JSON.stringify(it.p).slice(0,300)+' '+JSON.stringify(it.f.map(f=>f.rs)):''); errs++; }
@@ -30,6 +30,8 @@ T.list.forEach(t=>variants(t).forEach(o=>{ for(let rep=0;rep<REP;rep++){
           if(m==='pp'?n[0]+n[1]!==n[2]:m==='cmp'?n[0]-n[1]!==n[2]:n[0]*n[1]!==n[2]) bad(t.id,'modelo no cuadra '+a,it);});
       }else if(f.t==='mat'){
         if(ctx.TALLER.total(f.sa)!==f.r||Object.values(ctx.TALLER.cuenta(f.sa)).some(n=>n>19)) bad(t.id,'piezas mal',it);
+      }else if(f.t==='dc'){
+        if(f.rs!==ctx.CASILLAS.plan(f.a,f.b).c.map(c=>c.v).join('')||it.p[0]!==f.a+' ÷ '+f.b||f.ans!=='') bad(t.id,'casillas mal',it);
       }else if(f.o.indexOf(f.r)<0) bad(t.id,'opción fuera',it);
     });
     const txt=it.p.map(p=>typeof p==='string'?p:'').join('')+(it.vis||'')+(it.sol||'');
@@ -65,6 +67,42 @@ for(let k=0;k<20000;k++){
 for(let k=0;k<3000;k++){const it=T.opItem('/',U.rnd(1,4),U.rnd(1,3),{dec:2}), x=it.ex[0], d=ctx.SOL._divi(x.a,x.b,x.dec); n3++; if(d.q===undefined||Math.abs(+d.q.replace(',','.')-x.a/x.b)>1e-9||d.r) {if(e3++<8) console.log('✘ dec',x,d.q,d.r);}}
 console.log('columnas revisadas:',n3,'errores:',e3);
 
+/* división en casillas: cada fila del dibujo se vuelve a calcular aparte y se resuelve como lo haría el niño */
+const K=ctx.CASILLAS, W=ctx.TALLER; let e5=0, n5=0, ceros=0, dosc=0;
+function casillas(a,b){
+  n5++; const p=K.plan(a,b), mal=m=>{if(e5++<8) console.log('✘ casillas',a+'÷'+b,m,JSON.stringify(p.c));};
+  const q=Math.floor(a/b), r=a%b, A=String(a), Q=p.c.filter(c=>c.k==='q').map(c=>c.v).join('');
+  if(/0/.test(Q)) ceros++; if(b>9) dosc++;
+  if(Q!==String(q)||p.q!==q||p.r!==r) mal('cociente');
+  if(p.c.some(c=>!(c.v>=0&&c.v<=9))) mal('más de una cifra en una casilla');
+  /* ninguna casilla encima de otra ni fuera del dividendo */
+  const pos=p.c.map(c=>(c.k==='q'?'q':'r')+c.fila+','+c.col); if(new Set(pos).size!==pos.length) mal('encimadas');
+  if(p.c.some(c=>c.col<0||c.col>=(c.k==='q'?p.nq:A.length)||c.fila>p.filas)) mal('fuera de lugar');
+  /* paso a paso: resto anterior con la cifra bajada = cociente × divisor + lo que sobra */
+  const fil=(f,hasta)=>+p.c.filter(c=>c.k!=='q'&&c.fila===f&&c.col<=hasta).sort((x,y)=>x.col-y.col).map(c=>c.v).join('');
+  let cur=+A.slice(0,p.toma), f=0;
+  if(cur<b||(p.toma>1&&+A.slice(0,p.toma-1)>=b)) mal('toma mal las primeras cifras');
+  for(let s=0;s<p.nq;s++){
+    const i=p.toma-1+s, d=+Q[s]; if(d>0) f++;
+    const sob=fil(f,i); if(d*b+sob!==cur||sob>=b) mal('paso '+(s+1));
+    if(s<p.nq-1){const x=p.c.find(c=>c.k==='b'&&c.paso===s+1); if(!x||x.col!==i+1||x.fila!==f||x.v!==+A[i+1]) mal('cifra bajada '+(s+1)); cur=fil(f,i+1);}
+  }
+  if(f!==p.filas||fil(f,A.length-1)!==r) mal('resto final');
+  /* llenar en orden con C.sigue; una cifra equivocada no pasa y es la única marcada */
+  const c=K.campo(a,b), L=c.rs.split(''); let j=K.sigue(c,-1), v=0; const an=c.rs.replace(/./g,'_').split('');
+  while(j>=0&&v++<50){if(p.c[j].k!=='b'&&/NaN|undefined|null/.test(K.guia(c,p,j,true))) mal('guía'); if(p.c[j].k==='q'&&K.actual(c,p,p.c[j].paso)===null) mal('falta el número a dividir'); an[j]=L[j]; c.ans=an.join(''); j=K.sigue(c,j);}
+  if(v!==L.length||!W.right(c)||W.full(c,false)||!W.full(c,true)) mal('llenado');
+  const z=U.rnd(0,L.length-1); an[z]=String((+L[z]+U.rnd(1,9))%10); c.ans=an.join('');
+  if(W.right(c)||K.malas(c).join()!==String(z)) mal('acepta un error');
+}
+for(let b=1;b<=99;b++) for(let a=b;a<=9999;a+=(a<1000?1:7)) casillas(a,b);
+[[2599,23],[1472,32],[6000,6],[6005,6],[9009,9],[100,10],[1001,10],[612,6],[4040,40],[9999,99],[5,5],[10,2]].forEach(x=>casillas(x[0],x[1]));
+const pos=(a,b)=>K.plan(a,b).c.map(c=>c.k+c.v+'@'+c.fila+','+c.col).join(' ');
+if(pos(2599,23)!=='q1@1,0 r2@1,1 b9@1,2 q1@1,1 r6@2,2 b9@2,3 q3@1,2 r0@3,3'){e5++; console.log('✘ 2599÷23',pos(2599,23));}
+if(pos(615,6)!=='q1@1,0 r0@1,0 b1@1,1 q0@1,1 b5@1,2 q2@1,2 r3@2,2'){e5++; console.log('✘ 615÷6',pos(615,6));}
+if(!(T.byId.casillas&&T.list.indexOf(T.byId.casillas)===T.list.indexOf(T.byId.resto)+1)){e5++; console.log('✘ lugar del tema');}
+console.log('divisiones en casillas:',n5,'con ceros en el cociente:',ceros,'divisor de 2 cifras:',dosc,'errores:',e5);
+
 /* mezcla de Drive: PC y tablet practican por separado y se juntan sin contar doble */
 const M=ctx.DRIVE.mezcla, cp=x=>JSON.parse(JSON.stringify(x)); let e4=0; const ok=(c,m)=>{if(!c){e4++; console.log('✘ drive',m);}};
 const base={stars:100,spent:10,tablet:{earned:60,used:0},ops:{'+':{n:45,ok:40}},sk:{tab:{n:5,ok:5}},c:{sheets:3,tabla:{7:1}},uso:{'2026-12-20':600},name:'X',avatar:'A',sel:{bg:'crema'},cfg:{pass:40},topt:{},streak:{last:'2026-12-20',count:2,best:4},medals:{first:5},owned:{bg:['crema']},temas:{tablas:{sheets:1,pass:1,best:40,tot:45}},hist:[{t:1,ok:40}],rec:{'7':{best:12,d:'2026-12-20'}}};
@@ -76,4 +114,4 @@ ok(d2.stars===115,'estrellas'); ok(d2.spent===20,'gasto'); ok(d2.c.sheets===5,'h
 ok(d2.temas.tablas.sheets===2&&d2.temas.hora.sheets===1,'temas'); ok(d2.tablet.used===30&&d2.tablet.earned===60,'tablet'); ok(d2.rec['7'].best===15,'récord'); ok(d2.streak.count===3&&d2.streak.best===4,'racha'); ok(d2.medals.first===5&&d2.medals.x===9,'medallas'); ok(d2.c.tabla[7]===1&&d2.c.tabla[8]===1,'tablas');
 ok(JSON.stringify(d3)===JSON.stringify(d2),'sincronizar dos veces no cambia nada');
 console.log('mezcla de Drive, errores:',e4);
-process.exit(errs||e2||e3||e4?1:0);
+process.exit(errs||e2||e3||e4||e5?1:0);

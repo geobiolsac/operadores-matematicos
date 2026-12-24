@@ -94,6 +94,16 @@ add({id:'tablas',g:'3A',cap:'Cap. 3',e:'✖️',n:'Tablas',s:'tab',title:'Tablas
   }});
 
 /* Cap. 4 — División con resto */
+/* dividendo y divisor al azar según el nivel (dd y dv: cuántos dígitos) */
+T.divRnd=function(o){
+  var a,b,r;
+  for(var t=0;t<50;t++){
+    b=o.dv===1?U.rnd(2,9):U.rnd(11,49);
+    a=U.rnd(Math.max(U.lo(o.dd),b+1),U.hi(o.dd)); r=a%b;
+    if(o.exactas?(r>0||Math.random()<0.15):r>0) break;
+  }
+  return {a:a,b:b};
+};
 add({id:'resto',g:'3A',cap:'Cap. 4',e:'➗',n:'División con resto',s:'resto',title:'División con resto',
   medal:{e:'🍰',n:'Reparto justo'},
   hint:'Escribe el cociente y lo que sobra (el resto). El resto siempre es menor que el divisor.',
@@ -105,13 +115,7 @@ add({id:'resto',g:'3A',cap:'Cap. 4',e:'➗',n:'División con resto',s:'resto',ti
   label:function(o){return 'División con resto '+o.dd+'÷'+o.dv+' díg.';},
   gen:function(o){
     var items=U.genN(45,function(){
-      var b, a, r;
-      for(var t=0;t<50;t++){
-        b=o.dv===1?U.rnd(2,9):U.rnd(11,49);
-        a=U.rnd(Math.max(U.lo(o.dd),b+1),U.hi(o.dd)); r=a%b;
-        if(o.exactas?(r>0||Math.random()<0.15):r>0) break;
-      }
-      var q=Math.floor(a/b);
+      var d=T.divRnd(o), a=d.a, b=d.b, r=a%b, q=Math.floor(a/b);
       return U.item('resto',[a+' ÷ '+b+' = ',F(0),' resto ',F(1)],[U.num(q),U.num(r)],{sol:q+' resto '+r,ex:[{op:'/',a:a,b:b}]});
     });
     return bloques(items,45);

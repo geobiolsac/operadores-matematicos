@@ -221,6 +221,41 @@ th{font-size:.8rem;opacity:.7}
 .lee{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:center}
 .lee .gru{display:flex;flex-wrap:wrap;gap:3px;max-width:215px}
 .lee .gru svg{max-width:46px;height:auto}
+/* división en casillas */
+.dc{--z:50px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-start;justify-content:center}
+.cardit:has(>.q>.dc)>.q>.mk{order:-1}
+.dci{flex:1 1 300px;min-width:0}
+.dct{min-height:2.7em;line-height:1.35;font-size:1rem;font-weight:700;color:#174a8c;text-align:center;display:flex;align-items:center;justify-content:center}
+.dcg{display:grid;gap:4px;justify-content:center}
+.dcn,.cz{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1.08;min-width:0;font-size:1.6rem;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;border-radius:8px;padding:0}
+.dcn{border:2px solid transparent}
+.dcn.usa{background:#e3efff;border-color:var(--acc)}
+.wdg .cz{border:2px solid #9a9a9a;background:#fff;touch-action:manipulation;position:relative}
+.wdg .cz.q{color:#168a41}
+.dc.act .cz.aqui{border:3px solid var(--acc);background:#fff0a8;box-shadow:0 0 0 3px rgba(42,125,225,.28)}
+.wdg .cz.mal{border-color:var(--bad);background:#fdeceb;color:var(--bad)}
+.dc.fijo .cz.mal{color:var(--ok)}
+.cz s{position:absolute;left:3px;top:3px;font-size:.55em;color:var(--bad)}
+.dcr{border-left:3px solid #222;margin-left:5px}
+.dcl{border-bottom:3px solid #222;margin:0 0 -3px 5px}
+.dck{display:none;flex:0 1 250px;grid-template-columns:repeat(3,1fr);gap:7px}
+.dc.act .dck{display:grid}
+.dck button{height:54px;font-size:1.55rem;font-weight:800;border:2px solid var(--line);border-radius:12px;background:#fdf9ee;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.dck button:active:not(:disabled){background:#dbe9ff;border-color:var(--acc)}
+.dck .btn.good{grid-column:1/-1;font-size:1.1rem;padding:0;background:var(--ok);border-color:var(--ok);color:#fff}
+.dc.fijo .dck{opacity:.35}
+/* guarda el sitio del teclado para que la cuenta no se mueva al tocarla */
+@media screen and (min-width:700px){.dc:not(.act){padding-right:282px}}
+@media(max-width:480px){.dc{--z:42px;padding:0}.dcn,.cz{font-size:1.4rem}.dck{flex:1 1 100%;max-width:330px}.dck button{height:50px}}
+@media print{
+  .blk.cards:has(.dc){grid-template-columns:1fr 1fr!important}
+  .dc{--z:32px}.dck,.dct{display:none!important}
+  .dcn,.cz{font-size:1.15rem}
+  .dc .cz,.dc.act .cz.aqui{border:1.5px solid #333;box-shadow:none;background:#fff}
+  .dcn.usa{background:none;border-color:transparent}
+  .blankprint .dc .cz,.blankprint .dc .cz s{color:transparent!important;background:#fff!important;border-color:#333!important}
+  .blankprint .wdg{border-color:transparent!important;background:none!important}
+}
 /* contrarreloj */
 .topics button.cr{border-color:#e08a00}
 .crtop{display:flex;justify-content:space-between;font-weight:800;font-size:1.2rem;margin-bottom:6px}
