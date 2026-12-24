@@ -52,6 +52,8 @@ function add(t){
   t.bar=t.bar||'Completa la respuesta:';
   T.list.push(t); T.byId[t.id]=t;
 }
+/* formas de un mismo tema (subpestañas): el tema base y los que dicen de:'id del base'. Cada una guarda sus niveles y sus notas */
+T.formas=function(t){var b=t.de||t.id; return T.list.filter(function(x){return x.id===b||x.de===b;});};
 /* lista de ejercicios -> 5 bloques iguales */
 function bloques(items,count,titulo){
   var n=count/5, bl=[];
@@ -104,7 +106,7 @@ T.divRnd=function(o){
   }
   return {a:a,b:b};
 };
-add({id:'resto',g:'3A',cap:'Cap. 4',e:'➗',n:'División con resto',s:'resto',title:'División con resto',
+add({id:'resto',g:'3A',cap:'Cap. 4',e:'➗',n:'División con resto',fn:'✏️ Escribir',s:'resto',title:'División con resto',
   medal:{e:'🍰',n:'Reparto justo'},
   hint:'Escribe el cociente y lo que sobra (el resto). El resto siempre es menor que el divisor.',
   opts:[

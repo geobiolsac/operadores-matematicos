@@ -1,7 +1,7 @@
 // Pruebas sin navegador: node pruebas/probar.js  (generadores, soluciones paso a paso, taller, división en casillas y mezcla de Drive)
 const fs=require('fs'), vm=require('vm'), path=require('path');
 const ctx={Math,console,String,Number,Array,Object,JSON}; ctx.window=ctx; vm.createContext(ctx);
-['util.js','dibujos.js','solucion.js','temas.js','taller.js','casillas.js','drive.js'].forEach(f=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',f),'utf8'),ctx,{filename:f}));
+['util.js','dibujos.js','solucion.js','temas.js','taller.js','casillas.js','division.js','drive.js'].forEach(f=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',f),'utf8'),ctx,{filename:f}));
 const T=ctx.TEMAS, U=ctx.U, REP=+process.argv[2]||25;
 let errs=0, total=0, nex=0;
 function bad(t,msg,it){ if(errs<25) console.log('✘',t,msg,it?JSON.stringify(it.p).slice(0,300)+' '+JSON.stringify(it.f.map(f=>f.rs)):''); errs++; }
@@ -31,7 +31,7 @@ T.list.forEach(t=>variants(t).forEach(o=>{ for(let rep=0;rep<REP;rep++){
       }else if(f.t==='mat'){
         if(ctx.TALLER.total(f.sa)!==f.r||Object.values(ctx.TALLER.cuenta(f.sa)).some(n=>n>19)) bad(t.id,'piezas mal',it);
       }else if(f.t==='dc'){
-        if(f.rs!==ctx.CASILLAS.plan(f.a,f.b).c.map(c=>c.v).join('')||it.p[0]!==f.a+' ÷ '+f.b||f.ans!=='') bad(t.id,'casillas mal',it);
+        if(f.rs!==ctx.DIVISION.plan(f.a,f.b).c.map(c=>c.v).join('')||it.p[0]!==f.a+' ÷ '+f.b||f.ans!=='') bad(t.id,'casillas mal',it);
       }else if(f.o.indexOf(f.r)<0) bad(t.id,'opción fuera',it);
     });
     const txt=it.p.map(p=>typeof p==='string'?p:'').join('')+(it.vis||'')+(it.sol||'');
@@ -68,9 +68,9 @@ for(let k=0;k<3000;k++){const it=T.opItem('/',U.rnd(1,4),U.rnd(1,3),{dec:2}), x=
 console.log('columnas revisadas:',n3,'errores:',e3);
 
 /* división en casillas: cada fila del dibujo se vuelve a calcular aparte y se resuelve como lo haría el niño */
-const K=ctx.CASILLAS, W=ctx.TALLER; let e5=0, n5=0, ceros=0, dosc=0;
+const K=ctx.CASILLAS, V=ctx.DIVISION, W=ctx.TALLER; let e5=0, n5=0, ceros=0, dosc=0;
 function casillas(a,b){
-  n5++; const p=K.plan(a,b), mal=m=>{if(e5++<8) console.log('✘ casillas',a+'÷'+b,m,JSON.stringify(p.c));};
+  n5++; const p=V.plan(a,b), mal=m=>{if(e5++<8) console.log('✘ casillas',a+'÷'+b,m,JSON.stringify(p.c));};
   const q=Math.floor(a/b), r=a%b, A=String(a), Q=p.c.filter(c=>c.k==='q').map(c=>c.v).join('');
   if(/0/.test(Q)) ceros++; if(b>9) dosc++;
   if(Q!==String(q)||p.q!==q||p.r!==r) mal('cociente');
@@ -89,18 +89,19 @@ function casillas(a,b){
   }
   if(f!==p.filas||fil(f,A.length-1)!==r) mal('resto final');
   /* llenar en orden con C.sigue; una cifra equivocada no pasa y es la única marcada */
-  const c=K.campo(a,b), L=c.rs.split(''); let j=K.sigue(c,-1), v=0; const an=c.rs.replace(/./g,'_').split('');
-  while(j>=0&&v++<50){if(p.c[j].k!=='b'&&/NaN|undefined|null/.test(K.guia(c,p,j,true))) mal('guía'); if(p.c[j].k==='q'&&K.actual(c,p,p.c[j].paso)===null) mal('falta el número a dividir'); an[j]=L[j]; c.ans=an.join(''); j=K.sigue(c,j);}
+  const c=V.campo(a,b), L=c.rs.split(''); let j=K.sigue(c,-1), v=0; const an=c.rs.replace(/./g,'_').split('');
+  while(j>=0&&v++<50){if(p.c[j].k!=='b'&&/NaN|undefined|null/.test(V.guia(c,p,j,true))) mal('guía'); if(p.c[j].k==='q'&&V.actual(c,p,p.c[j].paso)===null) mal('falta el número a dividir'); an[j]=L[j]; c.ans=an.join(''); j=K.sigue(c,j);}
   if(v!==L.length||!W.right(c)||W.full(c,false)||!W.full(c,true)) mal('llenado');
   const z=U.rnd(0,L.length-1); an[z]=String((+L[z]+U.rnd(1,9))%10); c.ans=an.join('');
   if(W.right(c)||K.malas(c).join()!==String(z)) mal('acepta un error');
 }
 for(let b=1;b<=99;b++) for(let a=b;a<=9999;a+=(a<1000?1:7)) casillas(a,b);
 [[2599,23],[1472,32],[6000,6],[6005,6],[9009,9],[100,10],[1001,10],[612,6],[4040,40],[9999,99],[5,5],[10,2]].forEach(x=>casillas(x[0],x[1]));
-const pos=(a,b)=>K.plan(a,b).c.map(c=>c.k+c.v+'@'+c.fila+','+c.col).join(' ');
+const pos=(a,b)=>V.plan(a,b).c.map(c=>c.k+c.v+'@'+c.fila+','+c.col).join(' ');
 if(pos(2599,23)!=='q1@1,0 r2@1,1 b9@1,2 q1@1,1 r6@2,2 b9@2,3 q3@1,2 r0@3,3'){e5++; console.log('✘ 2599÷23',pos(2599,23));}
 if(pos(615,6)!=='q1@1,0 r0@1,0 b1@1,1 q0@1,1 b5@1,2 q2@1,2 r3@2,2'){e5++; console.log('✘ 615÷6',pos(615,6));}
 if(!(T.byId.casillas&&T.list.indexOf(T.byId.casillas)===T.list.indexOf(T.byId.resto)+1)){e5++; console.log('✘ lugar del tema');}
+if(T.formas(T.byId.resto).map(t=>t.id).join()!=='resto,casillas'||T.formas(T.byId.casillas).length!==2||T.formas(T.byId.tablas).length!==1||T.list.some(t=>t.de&&(!T.byId[t.de]||!t.fn||!T.byId[t.de].fn))){e5++; console.log('✘ subpestañas');}
 console.log('divisiones en casillas:',n5,'con ceros en el cociente:',ceros,'divisor de 2 cifras:',dosc,'errores:',e5);
 
 /* mezcla de Drive: PC y tablet practican por separado y se juntan sin contar doble */

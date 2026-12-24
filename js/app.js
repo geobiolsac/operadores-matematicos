@@ -590,24 +590,30 @@ function renderTopics(){
   var box=$('topics'); box.textContent='';
   if(tab!=='3A'&&tab!=='3B') return;
   $('bookNote').textContent=tab==='3A'?'Comprendo Matemática 3° A (método Singapur): capítulos 1 al 6.':'Comprendo Matemática 3° B (método Singapur): capítulos 7 al 12.';
-  T.list.filter(function(t){return t.g===tab;}).forEach(function(t){
-    var b=el('button',t.id===selTema[tab]?'on':null);
+  T.list.filter(function(t){return t.g===tab&&!t.de;}).forEach(function(t){
+    var F=T.formas(t), b=el('button',F.some(function(x){return x.id===selTema[tab];})?'on':null);
     b.appendChild(el('span',null,t.e)); b.appendChild(el('span',null,t.n));
-    if(DB.medals['t_'+t.id]) b.appendChild(el('span','md','🏅'));
+    F.forEach(function(x){if(DB.medals['t_'+x.id]) b.appendChild(el('span','md','🏅'));});
     b.title=t.cap+' · '+t.title;
-    b.onclick=function(){
-      if(t.id===selTema[tab]) return;
-      var prev=selTema[tab]; selTema[tab]=t.id;
-      renderTopics(); renderTopt(t,temaOpts(t));
-      if(!newBatch(false)){selTema[tab]=prev; syncControls();}
-    };
+    b.onclick=function(){if(!b.classList.contains('on')) eligeTema(t);};
     box.appendChild(b);
   });
   if(tab==='3A'){var cr=el('button','cr'); cr.appendChild(el('span',null,'⏱️')); cr.appendChild(el('span',null,'Contrarreloj')); cr.title='60 segundos de tablas contra tu récord';
     cr.onclick=function(){openModal('⏱️ Contrarreloj de tablas',CONTRA.menu);}; box.appendChild(cr);}
 }
+function eligeTema(t){
+  if(t.id===selTema[tab]) return;
+  var prev=selTema[tab]; selTema[tab]=t.id;
+  renderTopics(); renderTopt(t,temaOpts(t));
+  if(!newBatch(false)){selTema[tab]=prev; syncControls();}
+}
 function renderTopt(t,o){
-  var box=$('topt'); box.textContent='';
+  var box=$('topt'), F=T.formas(t); box.textContent='';
+  if(F.length>1){ /* subpestaña: las formas de practicar el mismo tema */
+    var fs=el('div','tabs formas');
+    F.forEach(function(x){var b=el('button',x.id===t.id?'on':null,x.fn); b.type='button'; b.setAttribute('aria-pressed',x.id===t.id); b.onclick=function(){eligeTema(x);}; fs.appendChild(b);});
+    box.appendChild(fs);
+  }
   (t.opts||[]).forEach(function(sp){
     var r=el('div','orow'); r.appendChild(el('b',null,sp.l+':'));
     if(sp.type==='sel'){

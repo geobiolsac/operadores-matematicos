@@ -230,6 +230,10 @@ th{font-size:.8rem;opacity:.7}
 .dcn,.cz{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1.08;min-width:0;font-size:1.6rem;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;border-radius:8px;padding:0}
 .dcn{border:2px solid transparent}
 .dcn.usa{background:#e3efff;border-color:var(--acc)}
+.dc:not(.act) .drag{touch-action:auto}
+.wdg .cz.cae{border:3px dashed var(--ok);background:#d9f5e2}
+.formas{margin:0 0 4px}
+.formas button{flex:0 1 170px;padding:6px 12px}
 .wdg .cz{border:2px solid #9a9a9a;background:#fff;touch-action:manipulation;position:relative}
 .wdg .cz.q{color:#168a41}
 .dc.act .cz.aqui{border:3px solid var(--acc);background:#fff0a8;box-shadow:0 0 0 3px rgba(42,125,225,.28)}
@@ -240,8 +244,12 @@ th{font-size:.8rem;opacity:.7}
 .dcl{border-bottom:3px solid #222;margin:0 0 -3px 5px}
 .dck{display:none;flex:0 1 250px;grid-template-columns:repeat(3,1fr);gap:7px}
 .dc.act .dck{display:grid}
+.dckt{grid-column:1/-1;text-align:center;font-size:.85rem;color:#555}
 .dck button{height:54px;font-size:1.55rem;font-weight:800;border:2px solid var(--line);border-radius:12px;background:#fdf9ee;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .dck button:active:not(:disabled){background:#dbe9ff;border-color:var(--acc)}
+.dck .dcf,.dcf.ghost{border-color:#8a6d1f;background:#fff4c2}
+.dck .dcf{touch-action:none}
+.dcf.ghost,.dcn.ghost{width:56px;height:58px;display:flex;align-items:center;justify-content:center;font:800 1.7rem inherit;font-size:1.7rem;font-weight:800;color:#1a1a1a;border:2px solid #8a6d1f;border-radius:12px;background:#fff4c2;aspect-ratio:auto}
 .dck .btn.good{grid-column:1/-1;font-size:1.1rem;padding:0;background:var(--ok);border-color:var(--ok);color:#fff}
 .dc.fijo .dck{opacity:.35}
 /* guarda el sitio del teclado para que la cuenta no se mueva al tocarla */
@@ -252,6 +260,7 @@ th{font-size:.8rem;opacity:.7}
   .dc{--z:32px}.dck,.dct{display:none!important}
   .dcn,.cz{font-size:1.15rem}
   .dc .cz,.dc.act .cz.aqui{border:1.5px solid #333;box-shadow:none;background:#fff}
+  .formas{display:none!important}
   .dcn.usa{background:none;border-color:transparent}
   .blankprint .dc .cz,.blankprint .dc .cz s{color:transparent!important;background:#fff!important;border-color:#333!important}
   .blankprint .wdg{border-color:transparent!important;background:none!important}

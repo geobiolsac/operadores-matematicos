@@ -24,24 +24,27 @@ function minimo(v,pcs){var o={}; pcs.forEach(function(p){var n=Math.floor(v/p); 
 W.minimo=minimo;
 
 /* ===================== arrastrar o tocar ===================== */
-function arrastrable(e,soltar,puede){
+/* soltar(elemento,x,y) recibe dónde cayó; sobre(x,y) avisa mientras se arrastra (y sin datos al terminar) */
+function arrastrable(e,soltar,puede,sobre){
   var x0,y0,g=null,id=null,arr=false;
   e.classList.add('drag');
   function fin(ev,ok){
     if(id===null) return; id=null;
-    if(g){g.remove(); g=null; if(ok){var t=document.elementFromPoint(ev.clientX,ev.clientY); soltar(t);}}
+    if(g){g.remove(); g=null; if(sobre) sobre(); if(ok){var t=document.elementFromPoint(ev.clientX,ev.clientY); soltar(t,ev.clientX,ev.clientY);}}
   }
   e.addEventListener('pointerdown',function(ev){if(!puede()||ev.button>0) return; id=ev.pointerId; x0=ev.clientX; y0=ev.clientY; arr=false; try{e.setPointerCapture(id);}catch(z){}});
   e.addEventListener('pointermove',function(ev){
     if(id!==ev.pointerId) return;
     if(!g&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>8){arr=true; g=e.cloneNode(true); g.className+=' ghost'; document.body.appendChild(g);}
-    if(g){g.style.left=ev.clientX+'px'; g.style.top=ev.clientY+'px';}
+    if(g){g.style.left=ev.clientX+'px'; g.style.top=ev.clientY+'px'; if(sobre) sobre(ev.clientX,ev.clientY);}
   });
   e.addEventListener('pointerup',function(ev){fin(ev,true);});
   e.addEventListener('pointercancel',function(ev){fin(ev,false);});
   /* el click que llega después de arrastrar no cuenta como toque */
   e.addEventListener('click',function(ev){if(arr){arr=false; ev.stopImmediatePropagation(); ev.preventDefault();}},true);
 }
+
+W.arrastrable=arrastrable;
 
 /* ===================== modelo de barras ===================== */
 var MOD={
