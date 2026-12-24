@@ -1,7 +1,18 @@
-// Pruebas sin navegador: node pruebas/probar.js  (generadores, soluciones paso a paso, taller, división en casillas y mezcla de Drive)
+// Pruebas sin navegador: node pruebas/probar.js  (generadores, soluciones paso a paso, taller, división en casillas, juegos y mezcla de Drive)
 const fs=require('fs'), vm=require('vm'), path=require('path');
 const ctx={Math,console,String,Number,Array,Object,JSON}; ctx.window=ctx; vm.createContext(ctx);
-['util.js','dibujos.js','solucion.js','temas.js','taller.js','casillas.js','drive.js'].forEach(f=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',f),'utf8'),ctx,{filename:f}));
+['util.js','dibujos.js','solucion.js','temas.js','taller.js','casillas.js','juegos.js','drive.js'].forEach(f=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',f),'utf8'),ctx,{filename:f}));
+/* valor de una ficha, calculado aparte del generador, para comparar las dos columnas o el orden */
+const UNI={km:['m',1000],m:['m',1],cm:['m',.01],kg:['g',1000],g:['g',1],L:['ml',1000],ml:['ml',1],h:['min',60],min:['min',1]};
+function valor(x){
+  if(typeof x!=='string') return x[0]==='rel'?x[1]+':'+String(x[2]).padStart(2,'0'):x[1]/x[2];
+  x=x.replace(/\u202F/g,'').replace(/ (?=\d{3}\b)/g,'');
+  let m; if(/^\d+:\d\d$/.test(x)) return x;
+  if(m=x.match(/^S\/ ([\d,]+)$/)) return +m[1].replace(',','.');
+  if(m=x.match(/^(\d+) ([+−×÷]) (\d+)$/)) return {'+':+m[1]+ +m[3],'−':m[1]-m[3],'×':m[1]*m[3],'÷':m[1]/m[3]}[m[2]];
+  if(/^\d+$/.test(x)) return +x;
+  let t=0, u=''; x.replace(/(\d+) ([a-zA-Z]+)/g,(_,n,k)=>{t+=n*UNI[k][1]; u=UNI[k][0];}); return u?Math.round(t*100)/100+u:NaN;
+}
 const T=ctx.TEMAS, U=ctx.U, REP=+process.argv[2]||25;
 let errs=0, total=0, nex=0;
 function bad(t,msg,it){ if(errs<25) console.log('✘',t,msg,it?JSON.stringify(it.p).slice(0,300)+' '+JSON.stringify(it.f.map(f=>f.rs)):''); errs++; }
@@ -9,6 +20,26 @@ function variants(t){
   const out=[T.defaults(t)];
   (t.opts||[]).forEach(sp=>(sp.ch||[[true]]).forEach(c=>{const o=T.defaults(t); o[sp.k]=sp.type==='multi'?[c[0]]:sp.type==='sel'?c[0]:!o[sp.k]; out.push(o);}));
   return out;
+}
+/* solo la respuesta correcta pasa; con dos fichas cambiadas quedan marcadas esas dos */
+function juega(t,f,it){
+  const W=ctx.TALLER, g=JSON.parse(JSON.stringify(f)), a=f.ok.split(',');
+  if(W.full(g,true)) bad(t.id,'vacía cuenta como llena',it);
+  g.ans=['_'].concat(a.slice(1)).join(','); if(W.full(g,true)||W.right(g)) bad(t.id,'incompleta pasa',it);
+  g.ans=f.ok; if(!W.right(g)||W.full(g,false)||!W.full(g,true)||ctx.JUEGOS.malas(g).length) bad(t.id,'no acepta la correcta',it);
+  const b=a.slice(); b[0]=a[1]; b[1]=a[0]; g.ans=b.join(','); if(W.right(g)||ctx.JUEGOS.malas(g).join()!=='0,1') bad(t.id,'acepta cambiadas',it);
+}
+/* la serie se lee de la hoja y se vuelve a calcular */
+function serie(t,o,it){
+  const x=it.p.map(p=>p.h?p.h.replace(/<[^>]+>/g,'').replace(/[\u202F ]/g,''):'#'+p.f); let v=+x[0], n=0, k=0, ant=null, ops=[];
+  x.slice(1).forEach(s=>{
+    if(s[0]==='#'){if(it.f[+s.slice(1)].r!==v) bad(t.id,'resultado de la serie',it); k++; return;}
+    const b=+s.slice(1), p=s[0]; v={'+':v+b,'−':v-b,'×':v*b,'÷':v/b}[p]; n++; ops.push(p);
+    if(!Number.isInteger(v)||v<1||v>o.max||b<2) bad(t.id,'paso fuera de rango '+x,it);
+    if(ant&&ant.b===b&&{'+':'−','−':'+','×':'÷','÷':'×'}[ant.p]===p) bad(t.id,'paso que se deshace '+x,it); ant={p,b};
+  });
+  if(n!==o.n||k!==(o.ver==='fin'?1:n)) bad(t.id,'pasos',it);
+  if(o.ops.length>1&&new Set(ops).size<2) bad(t.id,'una sola operación',it);
 }
 const allT={}; T.list.forEach(t=>allT[t.id]=T.defaults(t));
 T.list.forEach(t=>variants(t).forEach(o=>{ for(let rep=0;rep<REP;rep++){
@@ -32,10 +63,24 @@ T.list.forEach(t=>variants(t).forEach(o=>{ for(let rep=0;rep<REP;rep++){
         if(ctx.TALLER.total(f.sa)!==f.r||Object.values(ctx.TALLER.cuenta(f.sa)).some(n=>n>19)) bad(t.id,'piezas mal',it);
       }else if(f.t==='dc'){
         if(f.rs!==ctx.CASILLAS.plan(f.a,f.b).c.map(c=>c.v).join('')||it.p[0]!==f.a+' ÷ '+f.b||f.ans!=='') bad(t.id,'casillas mal',it);
+      }else if(f.t==='em'){
+        const L=f.l.map(valor), R=f.r.map(valor), ok=f.ok.split(',').map(Number);
+        if(L.some(v=>typeof v==='number'&&!isFinite(v))||/NaN/.test(L.join())) bad(t.id,'ficha sin valor '+L,it);
+        if(L.length!==(o.n||5)||new Set(ok).size!==L.length) bad(t.id,'parejas repetidas',it);
+        /* cada ficha tiene una sola pareja posible, y es la de la respuesta */
+        L.forEach((v,i)=>{const c=R.map((w,j)=>(typeof v==='number'?Math.abs(v-w)<1e-9:v===w)?j:-1).filter(j=>j>=0); if(c.length!==1||c[0]!==ok[i]) bad(t.id,'pareja ambigua '+JSON.stringify([f.l,f.r]),it);});
+        juega(t,f,it);
+      }else if(f.t==='or'){
+        const V=f.ok.split(',').map(i=>valor(f.c[i]));
+        if(V.length!==(o.n||4)||new Set(f.ok.split(',')).size!==V.length) bad(t.id,'faltan fichas',it);
+        for(let i=1;i<V.length;i++) if(!((V[i]-V[i-1])*f.d>1e-9)) bad(t.id,'empate o mal orden '+JSON.stringify(f.c),it);
+        if((f.d>0)!==/menor a mayor/.test(it.p[0])) bad(t.id,'sentido',it);
+        juega(t,f,it);
       }else if(f.o.indexOf(f.r)<0) bad(t.id,'opción fuera',it);
     });
     const txt=it.p.map(p=>typeof p==='string'?p:'').join('')+(it.vis||'')+(it.sol||'');
     if(/NaN|undefined|Infinity/.test(txt)) bad(t.id,'NaN/undefined',it);
+    if(it.s==='ser') serie(t,o,it);
     if(it.ex){
       nex++; if(/NaN|undefined|Infinity/.test(ctx.SOL.html(it.ex))) bad(t.id,'solución rota',it);
       const u=it.ex[it.ex.length-1];
@@ -52,6 +97,14 @@ let e2=0;
   const it=T.opItem(op,a,b,o), m=it.p[0].match(/^(\d+) (.) (\d+) =$/), x=+m[1], y=+m[3], r={'+':x+y,'−':x-y,'×':x*y,'÷':x/y}[m[2]];
   if(Math.abs(r-it.f[0].r)>1e-9) e2++;});});
 console.log('operaciones básicas con error:',e2);
+/* juegos: todas las combinaciones de opciones, no solo de una en una */
+let nj=0, e6=errs;
+[2,3,4].forEach(n=>[100,1000].forEach(max=>['todo','fin'].forEach(ver=>{for(let m=1;m<16;m++) for(let k=0;k<4*REP;k++){const o={n,max,ver,ops:['+','-','x','/'].filter((_,i)=>m>>i&1)}; T.byId.series.gen(o).items.forEach(it=>{nj++; serie(T.byId.series,o,it);});}})));
+[4,5,6].forEach(n=>{for(let k=0;k<20*REP;k++){
+  ['op','frac','med','hora'].forEach(q=>{const p=ctx.JUEGOS.parejas[q](n,{ops:[['+'],['-'],['x'],['/'],['+','-','x','/']][k%5]}); nj++; if(p.length!==n) bad({id:'emparejar'},'no alcanza '+q+n);});
+  ['num','frac','precio'].forEach(q=>[1000,10000,100000].forEach(max=>{const c=ctx.JUEGOS.grupos[q](n,{max}).c.map(z=>z.v).sort((a,b)=>a-b); nj++; if(c.length!==n||c.some((v,i)=>i&&v-c[i-1]<1e-9)) bad({id:'ordenar'},'grupo mal '+q+n+' '+c);}));
+}});
+console.log('juegos (series, parejas y grupos):',nj,'errores:',errs-e6);
 
 /* resultado dibujado en la columna = resultado real */
 let e3=0, n3=0; const lim=h=>h.replace(/<i class="cm">,<\/i>/g,',').replace(/<[^>]+>/g,'');

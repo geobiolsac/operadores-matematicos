@@ -42,6 +42,7 @@ function arrastrable(e,soltar,puede){
   /* el click que llega después de arrastrar no cuenta como toque */
   e.addEventListener('click',function(ev){if(arr){arr=false; ev.stopImmediatePropagation(); ev.preventDefault();}},true);
 }
+W.arrastrable=arrastrable;
 
 /* ===================== modelo de barras ===================== */
 var MOD={
