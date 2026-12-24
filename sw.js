@@ -1,8 +1,8 @@
-const C='operadores-matematicos-v7';
+const C='operadores-matematicos-v8';
 /* Red primero (así cada mejora llega al recargar); sin internet, usa la copia guardada. */
 const FUENTES=['baloo-2','bangers','boogaloo','bungee','caveat-brush','chewy','fredoka','gochi-hand','lilita-one','luckiest-guy','pacifico','permanent-marker','press-start-2p','rubik-bubbles','rubik-wet-paint','shrikhand','sniglet','titan-one'];
 const ARCHIVOS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','css/app.css','css/fuentes.css',
-  'js/util.js','js/dibujos.js','js/solucion.js','js/temas.js','js/taller.js','js/casillas.js','js/division.js','js/informe.js','js/contrarreloj.js','js/drive.js','js/app.js'].concat(FUENTES.map(f=>'fonts/'+f+'.woff2'));
+  'js/util.js','js/dibujos.js','js/solucion.js','js/temas.js','js/taller.js','js/casillas.js','js/division.js','js/multiplica.js','js/juegos.js','js/informe.js','js/contrarreloj.js','js/drive.js','js/app.js'].concat(FUENTES.map(f=>'fonts/'+f+'.woff2'));
 
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(C).then(c=>c.addAll(ARCHIVOS)).then(()=>self.skipWaiting()));

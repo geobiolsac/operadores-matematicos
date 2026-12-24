@@ -27,6 +27,8 @@ function toque(b,fn){
   b.addEventListener('click',function(e){e.stopPropagation(); if(e.pointerType!=='touch'&&Date.now()-ya>700) fn();});
 }
 
+C.toque=toque;
+
 /* ===================== campo y respuestas ===================== */
 C.campo=function(t,c,x){
   var f={t:t,rs:c.map(function(y){return y.v;}).join(''),ans:'',mal:[],sent:false}, k;
